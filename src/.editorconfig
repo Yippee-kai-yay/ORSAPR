@@ -1,0 +1,52 @@
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.cs]
+max_line_length = 100
+
+# Согласование с Приложением В (RSDN / «50ом Технолоджиз»):
+# Запрещаем this. и требуем префикс _ для приватных полей
+dotnet_diagnostic.SA1101.severity = none
+dotnet_diagnostic.SX1101.severity = warning
+dotnet_diagnostic.SA1309.severity = none
+dotnet_diagnostic.SA1311.severity = none
+dotnet_diagnostic.SX1309.severity = warning
+dotnet_diagnostic.SX1309S.severity = warning
+
+# Обязательное размещение using внутри namespace и порядок System-директив
+dotnet_diagnostic.SA1200.severity = warning
+dotnet_diagnostic.SA1208.severity = warning
+dotnet_diagnostic.SA1210.severity = warning
+
+# Запрет #region и контроль порядка членов класса
+dotnet_diagnostic.SA1123.severity = warning
+dotnet_diagnostic.SA1124.severity = warning
+dotnet_diagnostic.SA1201.severity = warning
+dotnet_diagnostic.SA1202.severity = warning
+dotnet_diagnostic.SA1204.severity = warning
+
+# Русскоязычная XML-документация без англоязычных шаблонов и file header
+dotnet_diagnostic.SA1633.severity = none
+dotnet_diagnostic.SA1623.severity = none
+dotnet_diagnostic.SA1642.severity = none
+dotnet_diagnostic.SA1600.severity = warning
+dotnet_diagnostic.SA1611.severity = warning
+dotnet_diagnostic.SA1615.severity = warning
+
+# Отключаем завершающую запятую в инициализаторах и конфликт переноса параметров
+dotnet_diagnostic.SA1413.severity = none
+dotnet_diagnostic.SA1118.severity = none
+
+# Обработчики событий WinForms (BuildButton_Click) и имена NUnit-тестов с _
+dotnet_diagnostic.SA1300.severity = warning
+dotnet_diagnostic.SA1310.severity = none
+
+[Model.Tests/**/*.cs]
+# Разрешаем подчёркивания в именах юнит-тестов (исключение Приложения В)
+dotnet_diagnostic.CA1707.severity = none
