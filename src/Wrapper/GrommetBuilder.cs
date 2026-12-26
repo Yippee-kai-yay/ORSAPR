@@ -8,6 +8,7 @@ namespace GrommetPlugin.Wrapper
     /// </summary>
     public class GrommetBuilder
     {
+        //TODO: XML-comments
         private const double CylinderWallThickness = 2.5;
         private const double HoleWallClearance = 2.5;
 
@@ -24,6 +25,7 @@ namespace GrommetPlugin.Wrapper
         /// <summary>
         /// Проверяет параметры и выполняет пошаговое построение заглушки.
         /// </summary>
+        /// //TODO: RSDN
         /// <param name="parameters">Проверенный набор геометрических параметров.</param>
         public void Build(GrommetParameters parameters)
         {
@@ -57,6 +59,7 @@ namespace GrommetPlugin.Wrapper
             _wrapper.RebuildModel();
         }
 
+        //TODO: XML-comments
         private void BuildFlange(double flangeDiameter, double flangeThickness)
         {
             _wrapper.CreateSketch(0.0);
@@ -64,6 +67,7 @@ namespace GrommetPlugin.Wrapper
             _wrapper.Extrude(flangeThickness, true);
         }
 
+        //TODO: XML-comments
         private void BuildSeatCylinder(
             double seatDiameter,
             double flangeThickness,
@@ -78,6 +82,7 @@ namespace GrommetPlugin.Wrapper
             _wrapper.DrawCircle(0.0, 0.0, innerRadius);
             _wrapper.Extrude(skirtHeight, false);
         }
+
 
         private void CutCableHole(
             double seatDiameter,

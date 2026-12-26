@@ -3,6 +3,7 @@ namespace GrommetPlugin.Model.Tests
     using System;
     using NUnit.Framework;
 
+
     /// <summary>
     /// Модульные тесты класса <see cref="Parameter"/>.
     /// </summary>

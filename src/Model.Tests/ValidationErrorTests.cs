@@ -3,6 +3,7 @@ namespace GrommetPlugin.Model.Tests
     using System;
     using NUnit.Framework;
 
+    //TODO: В модульных тестах не надо ставить XML комментарии, т.к. его части отдельно не вызываются, комментарии ставятся только к общим вызываемым частям (константам, например). Для самих тестов достаточно TestName.
     /// <summary>
     /// Модульные тесты класса <see cref="ValidationError"/>.
     /// </summary>

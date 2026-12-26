@@ -8,6 +8,7 @@ namespace GrommetPlugin.Model
     /// </summary>
     public class ValidationResult
     {
+        //TODO: XML-comments
         private readonly List<ValidationError> _errors =
             new List<ValidationError>();
 

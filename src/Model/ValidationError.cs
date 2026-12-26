@@ -8,6 +8,7 @@ namespace GrommetPlugin.Model
     /// </summary>
     public class ValidationError
     {
+        //TODO: XML-comments
         private readonly List<ParameterType> _affectedParameters;
 
         /// <summary>

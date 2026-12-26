@@ -13,6 +13,7 @@ namespace GrommetPlugin
     /// </summary>
     public partial class MainForm : Form
     {
+        //TODO: XML-comments
         private readonly GrommetParameters _parameters;
         private readonly GrommetBuilder _builder;
         private readonly Dictionary<ParameterType, TextBox> _parameterTextBoxes;

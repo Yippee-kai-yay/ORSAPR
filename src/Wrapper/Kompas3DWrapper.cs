@@ -10,6 +10,7 @@ namespace GrommetPlugin.Wrapper
     /// </summary>
     public class Kompas3DWrapper
     {
+        //TODO: XML-comments
         private const string KompasProgId = "KOMPAS.Application.5";
         private const short MainLineStyle = 1;
         private const double OffsetTolerance = 1e-9;
@@ -182,6 +183,7 @@ namespace GrommetPlugin.Wrapper
         public void Extrude(double depth, bool isBase)
         {
             EnsurePartCreated();
+            //TODO: duplication
             if (_currentSketch == null)
             {
                 throw new InvalidOperationException(
@@ -354,6 +356,7 @@ namespace GrommetPlugin.Wrapper
 
             ksEntity offsetPlane = (ksEntity)_part.NewEntity(
                 (short)Obj3dType.o3d_planeOffset);
+            //TODO: duplication
             if (offsetPlane == null)
             {
                 throw new InvalidOperationException(
@@ -362,6 +365,7 @@ namespace GrommetPlugin.Wrapper
 
             ksPlaneOffsetDefinition planeDef =
                 (ksPlaneOffsetDefinition)offsetPlane.GetDefinition();
+            //TODO: duplication
             if (planeDef == null)
             {
                 throw new InvalidOperationException(
@@ -382,6 +386,7 @@ namespace GrommetPlugin.Wrapper
             return offsetPlane;
         }
 
+        //TODO: XML-comments
         private void CreateBaseExtrusion(double depth)
         {
             ksEntity extrusion = (ksEntity)_part.NewEntity(
@@ -421,6 +426,7 @@ namespace GrommetPlugin.Wrapper
         {
             ksEntity extrusion = (ksEntity)_part.NewEntity(
                 (short)Obj3dType.o3d_bossExtrusion);
+            //TODO: duplication
             if (extrusion == null)
             {
                 throw new InvalidOperationException(
@@ -429,6 +435,7 @@ namespace GrommetPlugin.Wrapper
 
             ksBossExtrusionDefinition extrusionDef =
                 (ksBossExtrusionDefinition)extrusion.GetDefinition();
+            //TODO: duplication
             if (extrusionDef == null)
             {
                 throw new InvalidOperationException(

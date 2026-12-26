@@ -19,8 +19,10 @@ namespace GrommetPlugin.Model
         /// </summary>
         public const double MinWallDoubleThickness = 10.0;
 
+        //TODO: XML-comments
         private const double ComparisonTolerance = 1e-9;
 
+        //TODO: XML-comments
         private static readonly Dictionary<ParameterType, string>
             _parameterSymbols = new Dictionary<ParameterType, string>
             {
@@ -59,6 +61,7 @@ namespace GrommetPlugin.Model
         public double? FlangeDiameter
         {
             get => _parameters[ParameterType.FlangeDiameter].Value;
+            //TODO: валидация?
             set => _parameters[ParameterType.FlangeDiameter].Value = value;
         }
 
@@ -68,6 +71,7 @@ namespace GrommetPlugin.Model
         public double? SeatDiameter
         {
             get => _parameters[ParameterType.SeatDiameter].Value;
+            //TODO: валидация?
             set => _parameters[ParameterType.SeatDiameter].Value = value;
         }
 
@@ -86,6 +90,7 @@ namespace GrommetPlugin.Model
         public double? TotalHeight
         {
             get => _parameters[ParameterType.TotalHeight].Value;
+            //TODO: валидация?
             set => _parameters[ParameterType.TotalHeight].Value = value;
         }
 
@@ -95,6 +100,7 @@ namespace GrommetPlugin.Model
         public double? FlangeThickness
         {
             get => _parameters[ParameterType.FlangeThickness].Value;
+            //TODO: валидация?
             set => _parameters[ParameterType.FlangeThickness].Value = value;
         }
 
@@ -212,6 +218,7 @@ namespace GrommetPlugin.Model
             }
         }
 
+        //TODO: XML-comments
         private static bool HasFiniteValue(double? value)
         {
             return value.HasValue
