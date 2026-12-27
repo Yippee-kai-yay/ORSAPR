@@ -1,7 +1,7 @@
 namespace GrommetPlugin.Model
 {
     /// <summary>
-    /// Типы (уровни) ошибок валидации параметров заглушки.
+    /// Типы ошибок валидации параметров заглушки.
     /// </summary>
     public enum ValidationErrorType
     {

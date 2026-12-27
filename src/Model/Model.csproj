@@ -78,6 +78,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="GrommetParameters.cs" />
+    <Compile Include="GrommetType.cs" />
     <Compile Include="Parameter.cs" />
     <Compile Include="ParameterType.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

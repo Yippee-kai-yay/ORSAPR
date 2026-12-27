@@ -20,6 +20,16 @@ namespace GrommetPlugin.Model
         public const double MinWallDoubleThickness = 10.0;
 
         /// <summary>
+        /// Максимальное отношение ширины паза b к диаметру выреза d.
+        /// </summary>
+        public const double BrushSlotWidthRatio = 0.5;
+
+        /// <summary>
+        /// Максимальное отношение радиуса скругления R к толщине бортика h.
+        /// </summary>
+        public const double FilletThicknessRatio = 0.5;
+
+        /// <summary>
         /// Допуск сравнения чисел с плавающей точкой для компенсации IEEE 754.
         /// </summary>
         private const double ComparisonTolerance = 1e-9;
@@ -34,13 +44,26 @@ namespace GrommetPlugin.Model
                 [ParameterType.SeatDiameter] = "D2",
                 [ParameterType.CableHoleDiameter] = "d",
                 [ParameterType.TotalHeight] = "H",
-                [ParameterType.FlangeThickness] = "h"
+                [ParameterType.FlangeThickness] = "h",
+                [ParameterType.SectorAngle] = "α",
+                [ParameterType.BrushSlotWidth] = "b",
+                [ParameterType.FlangeFilletRadius] = "R"
             };
 
         /// <summary>
         /// Словарь объектов изменяемых геометрических параметров.
         /// </summary>
         private readonly Dictionary<ParameterType, Parameter> _parameters;
+
+        /// <summary>
+        /// Выбранное конструктивное исполнение заглушки.
+        /// </summary>
+        private GrommetType _type;
+
+        /// <summary>
+        /// Признак включения скругления наружной верхней кромки фланца.
+        /// </summary>
+        private bool _isFilletEnabled;
 
         /// <summary>
         /// Инициализирует параметры заглушки значениями по умолчанию из ТЗ.
@@ -58,10 +81,59 @@ namespace GrommetPlugin.Model
                 [ParameterType.TotalHeight] =
                     new Parameter(12.0, 35.0, 20.0),
                 [ParameterType.FlangeThickness] =
-                    new Parameter(1.5, 5.0, 2.5)
+                    new Parameter(1.5, 5.0, 2.5),
+                [ParameterType.SectorAngle] =
+                    new Parameter(30.0, 180.0, 90.0),
+                [ParameterType.BrushSlotWidth] =
+                    new Parameter(6.0, 25.0, 12.0),
+                [ParameterType.FlangeFilletRadius] =
+                    new Parameter(0.5, 2.5, 1.0)
             };
 
+            _type = GrommetType.Standard;
+            _isFilletEnabled = false;
             LastValidationResult = Validate();
+        }
+
+        /// <summary>
+        /// Конструктивное исполнение заглушки.
+        /// </summary>
+        public GrommetType Type
+        {
+            get
+            {
+                return _type;
+            }
+
+            set
+            {
+                if (!Enum.IsDefined(typeof(GrommetType), value))
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(value),
+                        "Неизвестный тип конструкции заглушки.");
+                }
+
+                _type = value;
+                LastValidationResult = Validate();
+            }
+        }
+
+        /// <summary>
+        /// Признак включения скругления верхней наружной кромки фланца.
+        /// </summary>
+        public bool IsFilletEnabled
+        {
+            get
+            {
+                return _isFilletEnabled;
+            }
+
+            set
+            {
+                _isFilletEnabled = value;
+                LastValidationResult = Validate();
+            }
         }
 
         /// <summary>
@@ -107,6 +179,33 @@ namespace GrommetPlugin.Model
         {
             get => _parameters[ParameterType.FlangeThickness].Value;
             set => SetParameterValue(ParameterType.FlangeThickness, value);
+        }
+
+        /// <summary>
+        /// Угол секторного выреза поворотной крышки α, град.
+        /// </summary>
+        public double? SectorAngle
+        {
+            get => _parameters[ParameterType.SectorAngle].Value;
+            set => SetParameterValue(ParameterType.SectorAngle, value);
+        }
+
+        /// <summary>
+        /// Ширина прямоугольного паза щёточного ввода b, мм.
+        /// </summary>
+        public double? BrushSlotWidth
+        {
+            get => _parameters[ParameterType.BrushSlotWidth].Value;
+            set => SetParameterValue(ParameterType.BrushSlotWidth, value);
+        }
+
+        /// <summary>
+        /// Радиус скругления наружной верхней кромки фланца R, мм.
+        /// </summary>
+        public double? FlangeFilletRadius
+        {
+            get => _parameters[ParameterType.FlangeFilletRadius].Value;
+            set => SetParameterValue(ParameterType.FlangeFilletRadius, value);
         }
 
         /// <summary>
@@ -166,6 +265,26 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
+        /// Динамическая нижняя граница диаметра выреза под кабели d, мм.
+        /// </summary>
+        public double MinCableHoleDiameter
+        {
+            get
+            {
+                Parameter hole = _parameters[ParameterType.CableHoleDiameter];
+                if (_type != GrommetType.BrushEntry
+                    || !BrushSlotWidth.HasValue)
+                {
+                    return hole.MinValue;
+                }
+
+                double calculated =
+                    BrushSlotWidth.Value / BrushSlotWidthRatio;
+                return Clamp(calculated, hole.MinValue, hole.MaxValue);
+            }
+        }
+
+        /// <summary>
         /// Динамическая верхняя граница диаметра выреза под кабели d, мм.
         /// </summary>
         public double MaxCableHoleDiameter
@@ -181,6 +300,68 @@ namespace GrommetPlugin.Model
                 double calculated =
                     SeatDiameter.Value - MinWallDoubleThickness;
                 return Clamp(calculated, hole.MinValue, hole.MaxValue);
+            }
+        }
+
+        /// <summary>
+        /// Динамическая верхняя граница ширины паза щёточного ввода b, мм.
+        /// </summary>
+        public double MaxBrushSlotWidth
+        {
+            get
+            {
+                Parameter slot = _parameters[ParameterType.BrushSlotWidth];
+                if (!CableHoleDiameter.HasValue)
+                {
+                    return slot.MaxValue;
+                }
+
+                double calculated =
+                    CableHoleDiameter.Value * BrushSlotWidthRatio;
+                return Clamp(calculated, slot.MinValue, slot.MaxValue);
+            }
+        }
+
+        /// <summary>
+        /// Динамическая нижняя граница толщины опорного буртика h, мм.
+        /// </summary>
+        public double MinFlangeThickness
+        {
+            get
+            {
+                Parameter thickness =
+                    _parameters[ParameterType.FlangeThickness];
+                if (!_isFilletEnabled || !FlangeFilletRadius.HasValue)
+                {
+                    return thickness.MinValue;
+                }
+
+                double calculated =
+                    FlangeFilletRadius.Value / FilletThicknessRatio;
+                return Clamp(
+                    calculated,
+                    thickness.MinValue,
+                    thickness.MaxValue);
+            }
+        }
+
+        /// <summary>
+        /// Динамическая верхняя граница радиуса скругления фланца R, мм.
+        /// </summary>
+        public double MaxFilletRadius
+        {
+            get
+            {
+                Parameter fillet =
+                    _parameters[ParameterType.FlangeFilletRadius];
+                if (!FlangeThickness.HasValue)
+                {
+                    return fillet.MaxValue;
+                }
+
+                double calculated =
+                    FlangeThickness.Value * FilletThicknessRatio;
+                return Clamp(calculated, fillet.MinValue, fillet.MaxValue);
             }
         }
 
@@ -207,6 +388,28 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
+        /// Определяет, участвует ли параметр в текущей конфигурации заглушки.
+        /// </summary>
+        /// <param name="type">Проверяемый параметр.</param>
+        /// <returns>
+        /// <c>true</c>, если параметр активен и подлежит проверке.
+        /// </returns>
+        public bool IsParameterActive(ParameterType type)
+        {
+            switch (type)
+            {
+                case ParameterType.SectorAngle:
+                    return _type == GrommetType.SwivelCover;
+                case ParameterType.BrushSlotWidth:
+                    return _type == GrommetType.BrushEntry;
+                case ParameterType.FlangeFilletRadius:
+                    return _isFilletEnabled;
+                default:
+                    return true;
+            }
+        }
+
+        /// <summary>
         /// Задаёт значение параметра с проверкой конечности и валидацией.
         /// </summary>
         /// <param name="type">Идентификатор изменяемого параметра.</param>
@@ -222,7 +425,7 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Выполняет трёхуровневую проверку всех параметров заглушки.
+        /// Выполняет трёхуровневую проверку всех активных параметров.
         /// </summary>
         /// <returns>
         /// Результат валидации со списком обнаруженных ошибок.
@@ -237,7 +440,7 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Сбрасывает все параметры к значениям по умолчанию.
+        /// Сбрасывает все параметры и опции к значениям по умолчанию.
         /// </summary>
         public void ResetAll()
         {
@@ -246,6 +449,8 @@ namespace GrommetPlugin.Model
                 parameter.Reset();
             }
 
+            _type = GrommetType.Standard;
+            _isFilletEnabled = false;
             LastValidationResult = Validate();
         }
 
@@ -272,7 +477,17 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Проверяет наличие введённых значений для всех параметров.
+        /// Возвращает обозначение единицы измерения для указанного параметра.
+        /// </summary>
+        /// <param name="type">Тип параметра.</param>
+        /// <returns>Суффикс единицы измерения.</returns>
+        private static string GetParameterUnit(ParameterType type)
+        {
+            return type == ParameterType.SectorAngle ? "°" : " мм";
+        }
+
+        /// <summary>
+        /// Проверяет наличие введённых значений для всех активных параметров.
         /// </summary>
         /// <param name="result">Объект для регистрации ошибок типа 1.</param>
         private void ValidatePresence(ValidationResult result)
@@ -280,6 +495,11 @@ namespace GrommetPlugin.Model
             foreach (KeyValuePair<ParameterType, string> pair in
                 _parameterSymbols)
             {
+                if (!IsParameterActive(pair.Key))
+                {
+                    continue;
+                }
+
                 if (!_parameters[pair.Key].Value.HasValue)
                 {
                     result.AddError(
@@ -291,7 +511,7 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Проверяет попадание значений в технологические границы ТЗ.
+        /// Проверяет попадание активных параметров в допустимые пределы.
         /// </summary>
         /// <param name="result">Объект для регистрации ошибок типа 2.</param>
         private void ValidateRanges(ValidationResult result)
@@ -299,14 +519,20 @@ namespace GrommetPlugin.Model
             foreach (KeyValuePair<ParameterType, string> pair in
                 _parameterSymbols)
             {
+                if (!IsParameterActive(pair.Key))
+                {
+                    continue;
+                }
+
                 Parameter parameter = _parameters[pair.Key];
                 if (parameter.Value.HasValue && !parameter.IsInRange)
                 {
                     string valueText = FormatNumber(parameter.Value.Value);
                     string minText = FormatNumber(parameter.MinValue);
                     string maxText = FormatNumber(parameter.MaxValue);
+                    string unit = GetParameterUnit(pair.Key);
                     string message =
-                        $"{pair.Value} ({valueText} мм) вне диапазона " +
+                        $"{pair.Value} ({valueText}{unit}) вне диапазона " +
                         $"[{minText}; {maxText}]";
 
                     result.AddError(
@@ -322,6 +548,16 @@ namespace GrommetPlugin.Model
         /// </summary>
         /// <param name="result">Объект для регистрации ошибок типа 3.</param>
         private void ValidateDependencies(ValidationResult result)
+        {
+            ValidateBaseDependencies(result);
+            ValidateOptionalDependencies(result);
+        }
+
+        /// <summary>
+        /// Проверяет базовые геометрические зависимости ТЗ.
+        /// </summary>
+        /// <param name="result">Объект для регистрации ошибок типа 3.</param>
+        private void ValidateBaseDependencies(ValidationResult result)
         {
             double? d1 = FlangeDiameter;
             double? d2 = SeatDiameter;
@@ -377,6 +613,58 @@ namespace GrommetPlugin.Model
                         message,
                         ParameterType.TotalHeight,
                         ParameterType.FlangeThickness);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Проверяет зависимости дополнительных опций ЛР №5.
+        /// </summary>
+        /// <param name="result">Объект для регистрации ошибок типа 3.</param>
+        private void ValidateOptionalDependencies(ValidationResult result)
+        {
+            double? hole = CableHoleDiameter;
+            double? slotWidth = BrushSlotWidth;
+            double? thickness = FlangeThickness;
+            double? filletRadius = FlangeFilletRadius;
+
+            if (_type == GrommetType.BrushEntry
+                && hole.HasValue
+                && slotWidth.HasValue)
+            {
+                double maxAllowedSlot = hole.Value * BrushSlotWidthRatio;
+                if (slotWidth.Value > maxAllowedSlot + ComparisonTolerance)
+                {
+                    string message =
+                        $"b ({FormatNumber(slotWidth.Value)} мм) > " +
+                        $"d / 2 ({FormatNumber(maxAllowedSlot)} мм)";
+
+                    result.AddError(
+                        ValidationErrorType.DependencyViolation,
+                        message,
+                        ParameterType.CableHoleDiameter,
+                        ParameterType.BrushSlotWidth);
+                }
+            }
+
+            if (_isFilletEnabled
+                && thickness.HasValue
+                && filletRadius.HasValue)
+            {
+                double maxAllowedRadius =
+                    thickness.Value * FilletThicknessRatio;
+                if (filletRadius.Value
+                    > maxAllowedRadius + ComparisonTolerance)
+                {
+                    string message =
+                        $"R ({FormatNumber(filletRadius.Value)} мм) > " +
+                        $"h / 2 ({FormatNumber(maxAllowedRadius)} мм)";
+
+                    result.AddError(
+                        ValidationErrorType.DependencyViolation,
+                        message,
+                        ParameterType.FlangeThickness,
+                        ParameterType.FlangeFilletRadius);
                 }
             }
         }

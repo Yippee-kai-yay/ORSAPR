@@ -48,7 +48,7 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Список параметров, связанных с данной ошибкой (для подсветки).
+        /// Список параметров, связанных с данной ошибкой.
         /// </summary>
         public IReadOnlyList<ParameterType> AffectedParameters =>
             _affectedParameters;

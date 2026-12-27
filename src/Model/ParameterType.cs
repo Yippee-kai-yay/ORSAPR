@@ -28,6 +28,21 @@ namespace GrommetPlugin.Model
         /// <summary>
         /// Толщина опорного буртика фланца h.
         /// </summary>
-        FlangeThickness
+        FlangeThickness,
+
+        /// <summary>
+        /// Угол секторного выреза поворотной крышки α.
+        /// </summary>
+        SectorAngle,
+
+        /// <summary>
+        /// Ширина прямоугольного паза щёточного ввода b.
+        /// </summary>
+        BrushSlotWidth,
+
+        /// <summary>
+        /// Радиус скругления наружной кромки фланца R.
+        /// </summary>
+        FlangeFilletRadius
     }
 }

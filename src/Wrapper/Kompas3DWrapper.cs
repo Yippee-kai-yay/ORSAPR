@@ -21,7 +21,7 @@ namespace GrommetPlugin.Wrapper
         private const short MainLineStyle = 1;
 
         /// <summary>
-        /// Допуск определения нулевого смещения плоскости эскиза, мм.
+        /// Допуск определения нулевого смещения и граничных углов.
         /// </summary>
         private const double OffsetTolerance = 1e-9;
 
@@ -29,6 +29,11 @@ namespace GrommetPlugin.Wrapper
         /// Запас глубины при двустороннем сквозном вырезании, мм.
         /// </summary>
         private const double ThroughCutOvertravel = 1.0;
+
+        /// <summary>
+        /// Коэффициент перевода градусов в радианы.
+        /// </summary>
+        private const double DegreesToRadians = Math.PI / 180.0;
 
         /// <summary>
         /// Ссылка на активную сессию приложения КОМПАС-3D.
@@ -131,6 +136,31 @@ namespace GrommetPlugin.Wrapper
         }
 
         /// <summary>
+        /// Закрывает активный 3D-документ (используется при стресс-тесте).
+        /// </summary>
+        public void CloseDocument()
+        {
+            if (_document3D == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _document3D.close();
+            }
+            catch (COMException)
+            {
+                ResetCadState();
+                return;
+            }
+
+            ResetSketchState();
+            _part = null;
+            _document3D = null;
+        }
+
+        /// <summary>
         /// Создаёт и открывает эскиз на плоскости XOY или смещённой по Z.
         /// </summary>
         /// <param name="offsetZ">
@@ -176,12 +206,7 @@ namespace GrommetPlugin.Wrapper
             double centerY,
             double radius)
         {
-            if (_currentDocument2D == null)
-            {
-                throw new InvalidOperationException(
-                    "Эскиз не открыт для редактирования.");
-            }
-
+            EnsureSketchOpened();
             EnsurePositiveFinite(
                 radius,
                 nameof(radius),
@@ -192,6 +217,143 @@ namespace GrommetPlugin.Wrapper
                 centerY,
                 radius,
                 MainLineStyle);
+        }
+
+        /// <summary>
+        /// Строит отрезок основной линией в активном эскизе.
+        /// </summary>
+        /// <param name="x1">Координата X начальной точки, мм.</param>
+        /// <param name="y1">Координата Y начальной точки, мм.</param>
+        /// <param name="x2">Координата X конечной точки, мм.</param>
+        /// <param name="y2">Координата Y конечной точки, мм.</param>
+        public void DrawLine(double x1, double y1, double x2, double y2)
+        {
+            EnsureSketchOpened();
+            _currentDocument2D.ksLineSeg(x1, y1, x2, y2, MainLineStyle);
+        }
+
+        /// <summary>
+        /// Строит дугу окружности по углам основной линией в эскизе.
+        /// </summary>
+        /// <param name="centerX">Координата X центра дуги, мм.</param>
+        /// <param name="centerY">Координата Y центра дуги, мм.</param>
+        /// <param name="radius">Радиус дуги, мм.</param>
+        /// <param name="startAngleDegrees">Начальный угол, град.</param>
+        /// <param name="endAngleDegrees">Конечный угол, град.</param>
+        /// <param name="direction">
+        /// Направление отрисовки: 1 — против часовой, -1 — по часовой.
+        /// </param>
+        public void DrawArc(
+            double centerX,
+            double centerY,
+            double radius,
+            double startAngleDegrees,
+            double endAngleDegrees,
+            short direction = 1)
+        {
+            EnsureSketchOpened();
+            EnsurePositiveFinite(radius, nameof(radius), "Радиус дуги");
+
+            _currentDocument2D.ksArcByAngle(
+                centerX,
+                centerY,
+                radius,
+                startAngleDegrees,
+                endAngleDegrees,
+                direction,
+                MainLineStyle);
+        }
+
+        /// <summary>
+        /// Строит замкнутый прямоугольный контур по центру и габаритам.
+        /// </summary>
+        /// <param name="centerX">Координата X центра, мм.</param>
+        /// <param name="centerY">Координата Y центра, мм.</param>
+        /// <param name="width">Ширина прямоугольника по оси X, мм.</param>
+        /// <param name="height">Высота прямоугольника по оси Y, мм.</param>
+        public void DrawRectangle(
+            double centerX,
+            double centerY,
+            double width,
+            double height)
+        {
+            EnsureSketchOpened();
+            EnsurePositiveFinite(
+                width,
+                nameof(width),
+                "Ширина прямоугольника");
+            EnsurePositiveFinite(
+                height,
+                nameof(height),
+                "Высота прямоугольника");
+
+            double halfWidth = width / 2.0;
+            double halfHeight = height / 2.0;
+            double left = centerX - halfWidth;
+            double right = centerX + halfWidth;
+            double bottom = centerY - halfHeight;
+            double top = centerY + halfHeight;
+
+            DrawLine(left, bottom, right, bottom);
+            DrawLine(right, bottom, right, top);
+            DrawLine(right, top, left, top);
+            DrawLine(left, top, left, bottom);
+        }
+
+        /// <summary>
+        /// Строит замкнутый круговой сектор в активном эскизе.
+        /// </summary>
+        /// <param name="centerX">Координата X вершины сектора, мм.</param>
+        /// <param name="centerY">Координата Y вершины сектора, мм.</param>
+        /// <param name="radius">Радиус дуги сектора, мм.</param>
+        /// <param name="angleDegrees">Угол раскрытия сектора, град.</param>
+        public void DrawSector(
+            double centerX,
+            double centerY,
+            double radius,
+            double angleDegrees)
+        {
+            EnsureSketchOpened();
+            EnsurePositiveFinite(radius, nameof(radius), "Радиус сектора");
+
+            if (angleDegrees <= 0.0
+                || angleDegrees >= 360.0
+                || double.IsNaN(angleDegrees)
+                || double.IsInfinity(angleDegrees))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(angleDegrees),
+                    "Угол сектора должен быть в интервале (0; 360) град.");
+            }
+
+            double halfAngle = angleDegrees / 2.0;
+            double startAngle = 90.0 - halfAngle;
+            double endAngle = 90.0 + halfAngle;
+            bool isSemicircle =
+                Math.Abs(angleDegrees - 180.0) <= OffsetTolerance;
+
+            double startRad = startAngle * DegreesToRadians;
+            double endRad = endAngle * DegreesToRadians;
+            double startX = centerX + (radius * Math.Cos(startRad));
+            double startY = isSemicircle
+                ? centerY
+                : centerY + (radius * Math.Sin(startRad));
+            double endX = centerX + (radius * Math.Cos(endRad));
+            double endY = isSemicircle
+                ? centerY
+                : centerY + (radius * Math.Sin(endRad));
+
+            DrawArc(centerX, centerY, radius, startAngle, endAngle, 1);
+
+            if (isSemicircle)
+            {
+                DrawLine(endX, endY, startX, startY);
+            }
+            else
+            {
+                DrawLine(centerX, centerY, startX, startY);
+                DrawLine(endX, endY, centerX, centerY);
+            }
         }
 
         /// <summary>
@@ -298,6 +460,65 @@ namespace GrommetPlugin.Wrapper
             {
                 _currentSketch = null;
             }
+        }
+
+        /// <summary>
+        /// Выполняет скругление ребра, проходящего через заданную точку.
+        /// </summary>
+        /// <param name="pointX">Координата X точки на ребре, мм.</param>
+        /// <param name="pointY">Координата Y точки на ребре, мм.</param>
+        /// <param name="pointZ">Координата Z точки на ребре, мм.</param>
+        /// <param name="radius">Радиус скругления, мм.</param>
+        public void ApplyFillet(
+            double pointX,
+            double pointY,
+            double pointZ,
+            double radius)
+        {
+            EnsurePartCreated();
+            EnsurePositiveFinite(
+                radius,
+                nameof(radius),
+                "Радиус скругления");
+
+            ksEntityCollection edges =
+                (ksEntityCollection)_part.EntityCollection(
+                    (short)Obj3dType.o3d_edge);
+            if (edges == null)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось получить коллекцию рёбер модели.");
+            }
+
+            edges.SelectByPoint(pointX, pointY, pointZ);
+            ksEntity targetEdge = (ksEntity)edges.First();
+            if (targetEdge == null)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось найти кромку фланца для скругления.");
+            }
+
+            ksEntity fillet = CreateEntity(
+                Obj3dType.o3d_fillet,
+                "скругление");
+            ksFilletDefinition filletDef =
+                GetDefinition<ksFilletDefinition>(fillet, "скругление");
+
+            filletDef.radius = radius;
+            filletDef.tangent = false;
+
+            ksEntityCollection filletEdges =
+                (ksEntityCollection)filletDef.array();
+            if (filletEdges == null)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось получить массив рёбер скругления.");
+            }
+
+            filletEdges.Clear();
+            filletEdges.Add(targetEdge);
+
+            CommitEntity(fillet, "скругление кромки");
         }
 
         /// <summary>
@@ -569,6 +790,18 @@ namespace GrommetPlugin.Wrapper
             {
                 throw new InvalidOperationException(
                     "Документ детали не создан.");
+            }
+        }
+
+        /// <summary>
+        /// Проверяет, что активный эскиз открыт в режиме редактирования.
+        /// </summary>
+        private void EnsureSketchOpened()
+        {
+            if (_currentDocument2D == null)
+            {
+                throw new InvalidOperationException(
+                    "Эскиз не открыт для редактирования.");
             }
         }
 

@@ -7,18 +7,23 @@ namespace GrommetPlugin.Model.Tests
     public class GrommetParametersTests
     {
         [TestCase(
-            TestName = "Конструктор: значения по умолчанию валидны")]
+            TestName = "Конструктор: значения по умолчанию и опции валидны")]
         public void Constructor_SetsDefaultValuesAndIsValid()
         {
             var parameters = new GrommetParameters();
 
             Assert.Multiple(() =>
             {
+                Assert.That(parameters.Type, Is.EqualTo(GrommetType.Standard));
+                Assert.That(parameters.IsFilletEnabled, Is.False);
                 Assert.That(parameters.FlangeDiameter, Is.EqualTo(70.0));
                 Assert.That(parameters.SeatDiameter, Is.EqualTo(60.0));
                 Assert.That(parameters.CableHoleDiameter, Is.EqualTo(35.0));
                 Assert.That(parameters.TotalHeight, Is.EqualTo(20.0));
                 Assert.That(parameters.FlangeThickness, Is.EqualTo(2.5));
+                Assert.That(parameters.SectorAngle, Is.EqualTo(90.0));
+                Assert.That(parameters.BrushSlotWidth, Is.EqualTo(12.0));
+                Assert.That(parameters.FlangeFilletRadius, Is.EqualTo(1.0));
                 Assert.That(parameters.IsValid, Is.True);
                 Assert.That(parameters.LastValidationResult.IsValid, Is.True);
             });
@@ -49,6 +54,21 @@ namespace GrommetPlugin.Model.Tests
             1.5,
             5.0,
             TestName = "GetParameter: границы h из ТЗ")]
+        [TestCase(
+            ParameterType.SectorAngle,
+            30.0,
+            180.0,
+            TestName = "GetParameter: границы угла сектора α")]
+        [TestCase(
+            ParameterType.BrushSlotWidth,
+            6.0,
+            25.0,
+            TestName = "GetParameter: границы ширины паза b")]
+        [TestCase(
+            ParameterType.FlangeFilletRadius,
+            0.5,
+            2.5,
+            TestName = "GetParameter: границы радиуса скругления R")]
         public void GetParameter_ReturnsConfiguredBounds(
             ParameterType type,
             double expectedMin,
@@ -62,6 +82,16 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(parameter.MinValue, Is.EqualTo(expectedMin));
                 Assert.That(parameter.MaxValue, Is.EqualTo(expectedMax));
             });
+        }
+
+        [TestCase(
+            TestName = "Сеттер Type: неизвестное значение кидает исключение")]
+        public void TypeSetter_InvalidEnumValue_ThrowsArgumentOutOfRange()
+        {
+            var parameters = new GrommetParameters();
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => parameters.Type = (GrommetType)999);
         }
 
         [TestCase(
@@ -104,7 +134,7 @@ namespace GrommetPlugin.Model.Tests
         }
 
         [TestCase(
-            TestName = "Динамические границы: норма, null и Clamp")]
+            TestName = "Динамические границы: базовые параметры и опции")]
         public void DynamicBounds_StandardClampedAndNull_ComputeExpected()
         {
             var parameters = new GrommetParameters();
@@ -115,13 +145,33 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(parameters.MinSeatDiameter, Is.EqualTo(45.0));
                 Assert.That(parameters.MaxSeatDiameter, Is.EqualTo(62.0));
                 Assert.That(
+                    parameters.MinCableHoleDiameter,
+                    Is.EqualTo(15.0));
+                Assert.That(
                     parameters.MaxCableHoleDiameter,
                     Is.EqualTo(50.0));
+                Assert.That(parameters.MaxBrushSlotWidth, Is.EqualTo(17.5));
+                Assert.That(parameters.MinFlangeThickness, Is.EqualTo(1.5));
+                Assert.That(parameters.MaxFilletRadius, Is.EqualTo(1.25));
+            });
+
+            parameters.Type = GrommetType.BrushEntry;
+            parameters.IsFilletEnabled = true;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    parameters.MinCableHoleDiameter,
+                    Is.EqualTo(24.0));
+                Assert.That(parameters.MinFlangeThickness, Is.EqualTo(2.0));
             });
 
             parameters.FlangeDiameter = null;
             parameters.SeatDiameter = null;
             parameters.CableHoleDiameter = null;
+            parameters.FlangeThickness = null;
+            parameters.BrushSlotWidth = null;
+            parameters.FlangeFilletRadius = null;
 
             Assert.Multiple(() =>
             {
@@ -129,13 +179,22 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(parameters.MinSeatDiameter, Is.EqualTo(40.0));
                 Assert.That(parameters.MaxSeatDiameter, Is.EqualTo(90.0));
                 Assert.That(
+                    parameters.MinCableHoleDiameter,
+                    Is.EqualTo(15.0));
+                Assert.That(
                     parameters.MaxCableHoleDiameter,
                     Is.EqualTo(60.0));
+                Assert.That(parameters.MaxBrushSlotWidth, Is.EqualTo(25.0));
+                Assert.That(parameters.MinFlangeThickness, Is.EqualTo(1.5));
+                Assert.That(parameters.MaxFilletRadius, Is.EqualTo(2.5));
             });
 
             parameters.FlangeDiameter = 50.0;
             parameters.SeatDiameter = 40.0;
             parameters.CableHoleDiameter = 40.0;
+            parameters.BrushSlotWidth = 6.0;
+            parameters.FlangeThickness = 1.5;
+            parameters.FlangeFilletRadius = 0.5;
 
             Assert.Multiple(() =>
             {
@@ -143,13 +202,22 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(parameters.MinSeatDiameter, Is.EqualTo(50.0));
                 Assert.That(parameters.MaxSeatDiameter, Is.EqualTo(42.0));
                 Assert.That(
+                    parameters.MinCableHoleDiameter,
+                    Is.EqualTo(15.0));
+                Assert.That(
                     parameters.MaxCableHoleDiameter,
                     Is.EqualTo(30.0));
+                Assert.That(parameters.MaxBrushSlotWidth, Is.EqualTo(20.0));
+                Assert.That(parameters.MinFlangeThickness, Is.EqualTo(1.5));
+                Assert.That(parameters.MaxFilletRadius, Is.EqualTo(0.75));
             });
 
             parameters.FlangeDiameter = 120.0;
             parameters.SeatDiameter = 95.0;
             parameters.CableHoleDiameter = 85.0;
+            parameters.BrushSlotWidth = 40.0;
+            parameters.FlangeThickness = 8.0;
+            parameters.FlangeFilletRadius = 4.0;
 
             Assert.Multiple(() =>
             {
@@ -157,9 +225,29 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(parameters.MinSeatDiameter, Is.EqualTo(90.0));
                 Assert.That(parameters.MaxSeatDiameter, Is.EqualTo(90.0));
                 Assert.That(
+                    parameters.MinCableHoleDiameter,
+                    Is.EqualTo(60.0));
+                Assert.That(
                     parameters.MaxCableHoleDiameter,
                     Is.EqualTo(60.0));
+                Assert.That(parameters.MaxBrushSlotWidth, Is.EqualTo(25.0));
+                Assert.That(parameters.MinFlangeThickness, Is.EqualTo(5.0));
+                Assert.That(parameters.MaxFilletRadius, Is.EqualTo(2.5));
             });
+        }
+
+        [TestCase(
+            TestName = "Неактивные доп. параметры не вызывают ошибок")]
+        public void Validate_InvalidInactiveOptionalParams_RemainsValid()
+        {
+            var parameters = new GrommetParameters
+            {
+                SectorAngle = null,
+                BrushSlotWidth = 100.0,
+                FlangeFilletRadius = null
+            };
+
+            Assert.That(parameters.IsValid, Is.True);
         }
 
         [TestCase(
@@ -232,6 +320,61 @@ namespace GrommetPlugin.Model.Tests
         }
 
         [TestCase(
+            TestName = "Пропуск доп. параметров при активных опциях")]
+        public void Validate_MissingActiveOptionalParameters_ReportsType1()
+        {
+            var swivel = new GrommetParameters
+            {
+                Type = GrommetType.SwivelCover,
+                SectorAngle = null
+            };
+            var brushNullSlot = new GrommetParameters
+            {
+                Type = GrommetType.BrushEntry,
+                BrushSlotWidth = null
+            };
+            var brushNullHole = new GrommetParameters
+            {
+                Type = GrommetType.BrushEntry,
+                CableHoleDiameter = null
+            };
+            var filletNullRadius = new GrommetParameters
+            {
+                IsFilletEnabled = true,
+                FlangeFilletRadius = null
+            };
+            var filletNullThickness = new GrommetParameters
+            {
+                IsFilletEnabled = true,
+                FlangeThickness = null
+            };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    swivel.LastValidationResult.HasErrorFor(
+                        ParameterType.SectorAngle),
+                    Is.True);
+                Assert.That(
+                    brushNullSlot.LastValidationResult.HasErrorFor(
+                        ParameterType.BrushSlotWidth),
+                    Is.True);
+                Assert.That(
+                    brushNullHole.LastValidationResult.HasErrorFor(
+                        ParameterType.CableHoleDiameter),
+                    Is.True);
+                Assert.That(
+                    filletNullRadius.LastValidationResult.HasErrorFor(
+                        ParameterType.FlangeFilletRadius),
+                    Is.True);
+                Assert.That(
+                    filletNullThickness.LastValidationResult.HasErrorFor(
+                        ParameterType.FlangeThickness),
+                    Is.True);
+            });
+        }
+
+        [TestCase(
             ParameterType.FlangeDiameter,
             49.9,
             TestName = "Выход за предел: D1 ниже минимума")]
@@ -291,8 +434,102 @@ namespace GrommetPlugin.Model.Tests
         }
 
         [TestCase(
-            TestName = "Нарушение всех трёх зависимостей (ошибки типа 3)")]
-        public void Validate_DependencyViolations_ReportsAllThreeRules()
+            29.9,
+            TestName = "Выход за предел: угол сектора α < 30°")]
+        [TestCase(
+            180.1,
+            TestName = "Выход за предел: угол сектора α > 180°")]
+        public void Validate_SectorAngleOutOfRange_ReportsDegreeError(
+            double angle)
+        {
+            var parameters = new GrommetParameters
+            {
+                Type = GrommetType.SwivelCover,
+                SectorAngle = angle
+            };
+
+            ValidationResult result = parameters.LastValidationResult;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsValid, Is.False);
+                Assert.That(
+                    result.HasErrorFor(ParameterType.SectorAngle),
+                    Is.True);
+                Assert.That(
+                    result.GetMessagesByType(
+                        ValidationErrorType.OutOfRange)[0],
+                    Does.Contain("°"));
+            });
+        }
+
+        [TestCase(
+            5.9,
+            TestName = "Выход за предел: ширина паза b < 6 мм")]
+        [TestCase(
+            25.1,
+            TestName = "Выход за предел: ширина паза b > 25 мм")]
+        public void Validate_BrushSlotWidthOutOfRange_ReportsType2Error(
+            double slotWidth)
+        {
+            var parameters = new GrommetParameters
+            {
+                Type = GrommetType.BrushEntry,
+                CableHoleDiameter = 60.0,
+                SeatDiameter = 70.0,
+                FlangeDiameter = 80.0,
+                BrushSlotWidth = slotWidth
+            };
+
+            ValidationResult result = parameters.LastValidationResult;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsValid, Is.False);
+                Assert.That(
+                    result.HasErrorFor(ParameterType.BrushSlotWidth),
+                    Is.True);
+                Assert.That(
+                    result.GetMessagesByType(
+                        ValidationErrorType.OutOfRange).Count,
+                    Is.EqualTo(1));
+            });
+        }
+
+        [TestCase(
+            0.4,
+            TestName = "Выход за предел: радиус скругления R < 0.5 мм")]
+        [TestCase(
+            2.6,
+            TestName = "Выход за предел: радиус скругления R > 2.5 мм")]
+        public void Validate_FilletRadiusOutOfRange_ReportsType2Error(
+            double radius)
+        {
+            var parameters = new GrommetParameters
+            {
+                FlangeThickness = 5.0,
+                IsFilletEnabled = true,
+                FlangeFilletRadius = radius
+            };
+
+            ValidationResult result = parameters.LastValidationResult;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsValid, Is.False);
+                Assert.That(
+                    result.HasErrorFor(ParameterType.FlangeFilletRadius),
+                    Is.True);
+                Assert.That(
+                    result.GetMessagesByType(
+                        ValidationErrorType.OutOfRange).Count,
+                    Is.EqualTo(1));
+            });
+        }
+
+        [TestCase(
+            TestName = "Нарушение базовых и опциональных зависимостей")]
+        public void Validate_DependencyViolations_ReportsAllRules()
         {
             var parameters = new GrommetParameters
             {
@@ -300,7 +537,11 @@ namespace GrommetPlugin.Model.Tests
                 SeatDiameter = 63.0,
                 CableHoleDiameter = 54.0,
                 TotalHeight = 12.0,
-                FlangeThickness = 12.0
+                FlangeThickness = 12.0,
+                Type = GrommetType.BrushEntry,
+                BrushSlotWidth = 28.0,
+                IsFilletEnabled = true,
+                FlangeFilletRadius = 7.0
             };
 
             ValidationResult result = parameters.LastValidationResult;
@@ -311,7 +552,7 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(
                     result.GetMessagesByType(
                         ValidationErrorType.DependencyViolation).Count,
-                    Is.EqualTo(3));
+                    Is.EqualTo(5));
                 Assert.That(
                     result.HasErrorFor(ParameterType.FlangeDiameter),
                     Is.True);
@@ -326,6 +567,44 @@ namespace GrommetPlugin.Model.Tests
                     Is.True);
                 Assert.That(
                     result.HasErrorFor(ParameterType.FlangeThickness),
+                    Is.True);
+            });
+        }
+
+        [TestCase(
+            TestName = "Зависимости ЛР №5: b > d / 2 и R > h / 2")]
+        public void Validate_OptionalDependencyViolations_HighlightsPairs()
+        {
+            var parameters = new GrommetParameters
+            {
+                CableHoleDiameter = 20.0,
+                Type = GrommetType.BrushEntry,
+                BrushSlotWidth = 10.1,
+                FlangeThickness = 1.5,
+                IsFilletEnabled = true,
+                FlangeFilletRadius = 0.8
+            };
+
+            ValidationResult result = parameters.LastValidationResult;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsValid, Is.False);
+                Assert.That(
+                    result.GetMessagesByType(
+                        ValidationErrorType.DependencyViolation).Count,
+                    Is.EqualTo(2));
+                Assert.That(
+                    result.HasErrorFor(ParameterType.CableHoleDiameter),
+                    Is.True);
+                Assert.That(
+                    result.HasErrorFor(ParameterType.BrushSlotWidth),
+                    Is.True);
+                Assert.That(
+                    result.HasErrorFor(ParameterType.FlangeThickness),
+                    Is.True);
+                Assert.That(
+                    result.HasErrorFor(ParameterType.FlangeFilletRadius),
                     Is.True);
             });
         }
@@ -456,7 +735,64 @@ namespace GrommetPlugin.Model.Tests
         }
 
         [TestCase(
-            TestName = "ResetAll: восстанавливает дефолты и валидность")]
+            GrommetType.SwivelCover,
+            30.0,
+            12.0,
+            15.0,
+            1.5,
+            0.75,
+            TestName = "Опции ЛР №5: поворотная крышка 30° + скругление 0.75")]
+        [TestCase(
+            GrommetType.SwivelCover,
+            180.0,
+            12.0,
+            35.0,
+            5.0,
+            2.5,
+            TestName = "Опции ЛР №5: поворотная крышка 180° + скругление 2.5")]
+        [TestCase(
+            GrommetType.BrushEntry,
+            90.0,
+            7.5,
+            15.0,
+            1.5,
+            0.75,
+            TestName = "Опции ЛР №5: щёточный ввод b = d/2 = 7.5 + R = 0.75")]
+        [TestCase(
+            GrommetType.BrushEntry,
+            90.0,
+            25.0,
+            50.0,
+            5.0,
+            2.5,
+            TestName = "Опции ЛР №5: щёточный ввод b = 25 при d = 50 + R = 2.5")]
+        public void Validate_ValidOptionalConfigurations_IsValid(
+            GrommetType type,
+            double sectorAngle,
+            double brushSlotWidth,
+            double cableHoleDiameter,
+            double flangeThickness,
+            double filletRadius)
+        {
+            var parameters = new GrommetParameters
+            {
+                FlangeDiameter = 80.0,
+                SeatDiameter = 70.0,
+                CableHoleDiameter = cableHoleDiameter,
+                TotalHeight = 20.0,
+                FlangeThickness = flangeThickness,
+                Type = type,
+                SectorAngle = sectorAngle,
+                BrushSlotWidth = brushSlotWidth,
+                IsFilletEnabled = true,
+                FlangeFilletRadius = filletRadius
+            };
+
+            Assert.That(parameters.IsValid, Is.True);
+        }
+
+        [TestCase(
+            TestName = "ResetAll: восстанавливает дефолты, тип и скругление")]
         public void ResetAll_AfterInvalidInput_RestoresDefaultsAndValidState()
         {
             var parameters = new GrommetParameters
@@ -465,7 +801,12 @@ namespace GrommetPlugin.Model.Tests
                 SeatDiameter = 10.0,
                 CableHoleDiameter = 90.0,
                 TotalHeight = 5.0,
-                FlangeThickness = 10.0
+                FlangeThickness = 10.0,
+                Type = GrommetType.BrushEntry,
+                SectorAngle = 150.0,
+                BrushSlotWidth = 20.0,
+                IsFilletEnabled = true,
+                FlangeFilletRadius = 2.0
             };
 
             Assert.That(parameters.IsValid, Is.False);
@@ -474,11 +815,16 @@ namespace GrommetPlugin.Model.Tests
 
             Assert.Multiple(() =>
             {
+                Assert.That(parameters.Type, Is.EqualTo(GrommetType.Standard));
+                Assert.That(parameters.IsFilletEnabled, Is.False);
                 Assert.That(parameters.FlangeDiameter, Is.EqualTo(70.0));
                 Assert.That(parameters.SeatDiameter, Is.EqualTo(60.0));
                 Assert.That(parameters.CableHoleDiameter, Is.EqualTo(35.0));
                 Assert.That(parameters.TotalHeight, Is.EqualTo(20.0));
                 Assert.That(parameters.FlangeThickness, Is.EqualTo(2.5));
+                Assert.That(parameters.SectorAngle, Is.EqualTo(90.0));
+                Assert.That(parameters.BrushSlotWidth, Is.EqualTo(12.0));
+                Assert.That(parameters.FlangeFilletRadius, Is.EqualTo(1.0));
                 Assert.That(parameters.IsValid, Is.True);
                 Assert.That(parameters.LastValidationResult.IsValid, Is.True);
             });

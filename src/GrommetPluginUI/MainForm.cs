@@ -51,7 +51,8 @@ namespace GrommetPlugin
 
             InitializeComponent();
             InitializeLayout();
-            SyncTextBoxesFromParameters();
+            SyncControlsFromParameters();
+            UpdateOptionalControlsVisibility();
             UpdateDynamicRanges();
             ValidateAndHighlight();
         }
@@ -184,6 +185,44 @@ namespace GrommetPlugin
         }
 
         /// <summary>
+        /// Обрабатывает переключение типа конструкции заглушки.
+        /// </summary>
+        /// <param name="sender">Выпадающий список типов.</param>
+        /// <param name="e">Аргументы события.</param>
+        private void TypeComboBox_SelectedIndexChanged(
+            object sender,
+            EventArgs e)
+        {
+            if (_isUpdatingFields || _typeComboBox.SelectedIndex < 0)
+            {
+                return;
+            }
+
+            _parameters.Type = (GrommetType)_typeComboBox.SelectedIndex;
+            UpdateOptionalControlsVisibility();
+            UpdateDynamicRanges();
+            ValidateAndHighlight();
+        }
+
+        /// <summary>
+        /// Обрабатывает включение или отключение скругления кромки фланца.
+        /// </summary>
+        /// <param name="sender">Флажок скругления.</param>
+        /// <param name="e">Аргументы события.</param>
+        private void FilletCheckBox_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_isUpdatingFields)
+            {
+                return;
+            }
+
+            _parameters.IsFilletEnabled = _filletCheckBox.Checked;
+            UpdateOptionalControlsVisibility();
+            UpdateDynamicRanges();
+            ValidateAndHighlight();
+        }
+
+        /// <summary>
         /// Запускает повторную проверку и построение модели в КОМПАС-3D.
         /// </summary>
         /// <param name="sender">Кнопка «Построить».</param>
@@ -230,16 +269,16 @@ namespace GrommetPlugin
         private void ResetButton_Click(object sender, EventArgs e)
         {
             _parameters.ResetAll();
-            SyncTextBoxesFromParameters();
-            _typeComboBox.SelectedIndex = 0;
+            SyncControlsFromParameters();
+            UpdateOptionalControlsVisibility();
             UpdateDynamicRanges();
             ValidateAndHighlight();
         }
 
         /// <summary>
-        /// Заполняет поля ввода текущими значениями из модели параметров.
+        /// Заполняет элементы формы значениями из модели параметров.
         /// </summary>
-        private void SyncTextBoxesFromParameters()
+        private void SyncControlsFromParameters()
         {
             _isUpdatingFields = true;
             try
@@ -254,11 +293,29 @@ namespace GrommetPlugin
                             CultureInfo.InvariantCulture)
                         : string.Empty;
                 }
+
+                _typeComboBox.SelectedIndex = (int)_parameters.Type;
+                _filletCheckBox.Checked = _parameters.IsFilletEnabled;
             }
             finally
             {
                 _isUpdatingFields = false;
             }
+        }
+
+        /// <summary>
+        /// Управляет видимостью и доступностью полей дополнительных опций.
+        /// </summary>
+        private void UpdateOptionalControlsVisibility()
+        {
+            _standardTypeHintLabel.Visible =
+                _parameters.Type == GrommetType.Standard;
+            _sectorAnglePanel.Visible =
+                _parameters.Type == GrommetType.SwivelCover;
+            _brushSlotPanel.Visible =
+                _parameters.Type == GrommetType.BrushEntry;
+            _parameterTextBoxes[ParameterType.FlangeFilletRadius].Enabled =
+                _parameters.IsFilletEnabled;
         }
 
         /// <summary>
@@ -274,7 +331,15 @@ namespace GrommetPlugin
                 .ToString("0.##", culture);
             string maxD2 = _parameters.MaxSeatDiameter
                 .ToString("0.##", culture);
+            string minD = _parameters.MinCableHoleDiameter
+                .ToString("0.##", culture);
             string maxD = _parameters.MaxCableHoleDiameter
+                .ToString("0.##", culture);
+            string minH = _parameters.MinFlangeThickness
+                .ToString("0.##", culture);
+            string maxB = _parameters.MaxBrushSlotWidth
+                .ToString("0.##", culture);
+            string maxR = _parameters.MaxFilletRadius
                 .ToString("0.##", culture);
 
             _rangeLabels[ParameterType.FlangeDiameter].Text =
@@ -284,11 +349,20 @@ namespace GrommetPlugin
                     ? $"от {minD2} до {maxD2} мм"
                     : $"нет ({minD2} > {maxD2})";
             _rangeLabels[ParameterType.CableHoleDiameter].Text =
-                $"от 15 до {maxD} мм";
+                _parameters.MinCableHoleDiameter
+                <= _parameters.MaxCableHoleDiameter
+                    ? $"от {minD} до {maxD} мм"
+                    : $"нет ({minD} > {maxD})";
             _rangeLabels[ParameterType.TotalHeight].Text =
                 "от 12 до 35 мм";
             _rangeLabels[ParameterType.FlangeThickness].Text =
-                "от 1.5 до 5 мм";
+                $"от {minH} до 5 мм";
+            _rangeLabels[ParameterType.SectorAngle].Text =
+                "от 30 до 180°";
+            _rangeLabels[ParameterType.BrushSlotWidth].Text =
+                $"от 6 до {maxB} мм";
+            _rangeLabels[ParameterType.FlangeFilletRadius].Text =
+                $"от 0.5 до {maxR} мм";
         }
 
         /// <summary>
@@ -300,9 +374,9 @@ namespace GrommetPlugin
 
             foreach (ParameterType parameterType in _parameterTextBoxes.Keys)
             {
-                SetFieldError(
-                    parameterType,
-                    result.HasErrorFor(parameterType));
+                bool isError = _parameters.IsParameterActive(parameterType)
+                    && result.HasErrorFor(parameterType);
+                SetFieldError(parameterType, isError);
             }
 
             List<string> displayLines = FormatValidationLines(result);
@@ -332,8 +406,14 @@ namespace GrommetPlugin
         /// <param name="isError">Признак ошибки для данного поля.</param>
         private void SetFieldError(ParameterType parameterType, bool isError)
         {
-            _parameterTextBoxes[parameterType].BackColor =
-                isError ? Color.MistyRose : Color.White;
+            TextBox textBox = _parameterTextBoxes[parameterType];
+            if (!textBox.Enabled)
+            {
+                textBox.BackColor = SystemColors.Control;
+                return;
+            }
+
+            textBox.BackColor = isError ? Color.MistyRose : Color.White;
         }
     }
 }
