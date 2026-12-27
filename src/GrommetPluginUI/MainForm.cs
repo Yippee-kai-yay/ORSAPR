@@ -13,12 +13,30 @@ namespace GrommetPlugin
     /// </summary>
     public partial class MainForm : Form
     {
-        //TODO: XML-comments
+        /// <summary>
+        /// Модель геометрических параметров и их валидации.
+        /// </summary>
         private readonly GrommetParameters _parameters;
+
+        /// <summary>
+        /// Строитель трёхмерной модели заглушки в КОМПАС-3D.
+        /// </summary>
         private readonly GrommetBuilder _builder;
-        private readonly Dictionary<ParameterType, TextBox> _parameterTextBoxes;
+
+        /// <summary>
+        /// Словарь соответствия типов параметров и текстовых полей формы.
+        /// </summary>
+        private readonly Dictionary<ParameterType, TextBox>
+            _parameterTextBoxes;
+
+        /// <summary>
+        /// Словарь соответствия типов параметров и меток диапазонов.
+        /// </summary>
         private readonly Dictionary<ParameterType, Label> _rangeLabels;
 
+        /// <summary>
+        /// Флаг блокировки повторного срабатывания событий при обновлении.
+        /// </summary>
         private bool _isUpdatingFields;
 
         /// <summary>
@@ -38,6 +56,11 @@ namespace GrommetPlugin
             ValidateAndHighlight();
         }
 
+        /// <summary>
+        /// Группирует сообщения об ошибках по типам для панели предупреждений.
+        /// </summary>
+        /// <param name="result">Результат комплексной проверки.</param>
+        /// <returns>Список отформатированных строк предупреждений.</returns>
         private static List<string> FormatValidationLines(
             ValidationResult result)
         {
@@ -74,6 +97,11 @@ namespace GrommetPlugin
             return lines;
         }
 
+        /// <summary>
+        /// Преобразует текст поля ввода в конечное число или null.
+        /// </summary>
+        /// <param name="text">Содержимое текстового поля.</param>
+        /// <returns>Распознанное конечное число либо null.</returns>
         private static double? ParseParameterValue(string text)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -83,7 +111,8 @@ namespace GrommetPlugin
 
             string normalized = text.Replace(',', '.').Trim();
             const NumberStyles style =
-                NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+                NumberStyles.AllowLeadingSign
+                | NumberStyles.AllowDecimalPoint;
 
             if (double.TryParse(
                 normalized,
@@ -99,6 +128,11 @@ namespace GrommetPlugin
             return null;
         }
 
+        /// <summary>
+        /// Обрабатывает изменение текста в поле ввода параметра.
+        /// </summary>
+        /// <param name="sender">Изменённое текстовое поле.</param>
+        /// <param name="e">Аргументы события.</param>
         private void ParameterTextBox_TextChanged(object sender, EventArgs e)
         {
             if (_isUpdatingFields)
@@ -108,13 +142,19 @@ namespace GrommetPlugin
 
             var textBox = (TextBox)sender;
             var parameterType = (ParameterType)textBox.Tag;
-            _parameters.GetParameter(parameterType).Value =
-                ParseParameterValue(textBox.Text);
+            _parameters.SetParameterValue(
+                parameterType,
+                ParseParameterValue(textBox.Text));
 
             UpdateDynamicRanges();
             ValidateAndHighlight();
         }
 
+        /// <summary>
+        /// Блокирует ввод посторонних символов и повторного разделителя.
+        /// </summary>
+        /// <param name="sender">Текстовое поле ввода.</param>
+        /// <param name="e">Аргументы нажатия клавиши.</param>
         private void ParameterTextBox_KeyPress(
             object sender,
             KeyPressEventArgs e)
@@ -143,6 +183,11 @@ namespace GrommetPlugin
             e.Handled = true;
         }
 
+        /// <summary>
+        /// Запускает повторную проверку и построение модели в КОМПАС-3D.
+        /// </summary>
+        /// <param name="sender">Кнопка «Построить».</param>
+        /// <param name="e">Аргументы события.</param>
         private void BuildButton_Click(object sender, EventArgs e)
         {
             ValidationResult result = _parameters.Validate();
@@ -177,6 +222,11 @@ namespace GrommetPlugin
             }
         }
 
+        /// <summary>
+        /// Сбрасывает все параметры и интерфейс к значениям по умолчанию.
+        /// </summary>
+        /// <param name="sender">Кнопка «Сбросить».</param>
+        /// <param name="e">Аргументы события.</param>
         private void ResetButton_Click(object sender, EventArgs e)
         {
             _parameters.ResetAll();
@@ -186,6 +236,9 @@ namespace GrommetPlugin
             ValidateAndHighlight();
         }
 
+        /// <summary>
+        /// Заполняет поля ввода текущими значениями из модели параметров.
+        /// </summary>
         private void SyncTextBoxesFromParameters()
         {
             _isUpdatingFields = true;
@@ -208,6 +261,9 @@ namespace GrommetPlugin
             }
         }
 
+        /// <summary>
+        /// Обновляет отображаемые динамические диапазоны всех параметров.
+        /// </summary>
         private void UpdateDynamicRanges()
         {
             CultureInfo culture = CultureInfo.InvariantCulture;
@@ -235,13 +291,18 @@ namespace GrommetPlugin
                 "от 1.5 до 5 мм";
         }
 
+        /// <summary>
+        /// Проверяет параметры, подсвечивает ошибки и управляет кнопкой.
+        /// </summary>
         private void ValidateAndHighlight()
         {
             ValidationResult result = _parameters.Validate();
 
             foreach (ParameterType parameterType in _parameterTextBoxes.Keys)
             {
-                SetFieldError(parameterType, result.HasErrorFor(parameterType));
+                SetFieldError(
+                    parameterType,
+                    result.HasErrorFor(parameterType));
             }
 
             List<string> displayLines = FormatValidationLines(result);
@@ -264,6 +325,11 @@ namespace GrommetPlugin
             }
         }
 
+        /// <summary>
+        /// Изменяет цвет фона поля ввода в зависимости от наличия ошибки.
+        /// </summary>
+        /// <param name="parameterType">Тип параметра поля.</param>
+        /// <param name="isError">Признак ошибки для данного поля.</param>
         private void SetFieldError(ParameterType parameterType, bool isError)
         {
             _parameterTextBoxes[parameterType].BackColor =

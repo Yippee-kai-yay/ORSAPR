@@ -15,8 +15,9 @@
       "documentationCulture": "ru-RU",
       "xmlHeader": false,
       "documentExposedElements": true,
-      "documentInternalElements": false,
-      "documentPrivateElements": false
+      "documentInternalElements": true,
+      "documentPrivateElements": true,
+      "documentPrivateFields": true
     }
   }
 }

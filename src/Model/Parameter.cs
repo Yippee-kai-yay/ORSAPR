@@ -3,44 +3,44 @@ namespace GrommetPlugin.Model
     using System;
 
     /// <summary>
-    /// Числовой геометрический параметр модели с технологическими границами.
+    /// Числовой геометрический параметр модели с границами из ТЗ.
     /// </summary>
     public class Parameter
     {
-        //TODO: XML-comments
+        /// <summary>
+        /// Внутреннее поле текущего значения параметра.
+        /// </summary>
         private double? _value;
 
         /// <summary>
         /// Создаёт параметр с заданными границами и значением по умолчанию.
         /// </summary>
-        /// <param name="minValue">Минимально допустимое значение, мм.</param>
-        /// <param name="maxValue">Максимально допустимое значение, мм.</param>
-        /// <param name="defaultValue">Значение по умолчанию, мм.</param>
+        /// <param name="minValue">
+        /// Минимально допустимое значение, мм.
+        /// </param>
+        /// <param name="maxValue">
+        /// Максимально допустимое значение, мм.
+        /// </param>
+        /// <param name="defaultValue">
+        /// Значение по умолчанию, мм.
+        /// </param>
         public Parameter(
             double minValue,
             double maxValue,
             double defaultValue)
         {
-            if (double.IsNaN(minValue) || double.IsInfinity(minValue))
-            {
-                throw new ArgumentException(
-                    "Минимальное значение должно быть конечным числом.",
-                    nameof(minValue));
-            }
-
-            if (double.IsNaN(maxValue) || double.IsInfinity(maxValue))
-            {
-                throw new ArgumentException(
-                    "Максимальное значение должно быть конечным числом.",
-                    nameof(maxValue));
-            }
-
-            if (double.IsNaN(defaultValue) || double.IsInfinity(defaultValue))
-            {
-                throw new ArgumentException(
-                    "Значение по умолчанию должно быть конечным числом.",
-                    nameof(defaultValue));
-            }
+            EnsureFinite(
+                minValue,
+                nameof(minValue),
+                "Минимальное значение");
+            EnsureFinite(
+                maxValue,
+                nameof(maxValue),
+                "Максимальное значение");
+            EnsureFinite(
+                defaultValue,
+                nameof(defaultValue),
+                "Значение по умолчанию");
 
             if (minValue > maxValue)
             {
@@ -77,21 +77,34 @@ namespace GrommetPlugin.Model
         public double DefaultValue { get; }
 
         /// <summary>
-        /// Текущее значение параметра (null, если поле пустое или не число).
+        /// Текущее значение параметра (null, если поле пустое).
         /// </summary>
         public double? Value
         {
-            get => _value;
-            set => _value = value;
+            get
+            {
+                return _value;
+            }
+
+            set
+            {
+                if (value.HasValue)
+                {
+                    EnsureFinite(
+                        value.Value,
+                        nameof(value),
+                        "Значение параметра");
+                }
+
+                _value = value;
+            }
         }
 
         /// <summary>
-        /// Признак того, что значение задано и входит в технологические пределы.
+        /// Признак попадания значения в технологические пределы.
         /// </summary>
         public bool IsInRange =>
             _value.HasValue
-            && !double.IsNaN(_value.Value)
-            && !double.IsInfinity(_value.Value)
             && _value.Value >= MinValue
             && _value.Value <= MaxValue;
 
@@ -101,6 +114,25 @@ namespace GrommetPlugin.Model
         public void Reset()
         {
             _value = DefaultValue;
+        }
+
+        /// <summary>
+        /// Проверяет, что числовое значение является конечным.
+        /// </summary>
+        /// <param name="value">Проверяемое число.</param>
+        /// <param name="parameterName">Имя аргумента для исключения.</param>
+        /// <param name="description">Описание проверяемого значения.</param>
+        private static void EnsureFinite(
+            double value,
+            string parameterName,
+            string description)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                throw new ArgumentException(
+                    $"{description} должно быть конечным числом.",
+                    parameterName);
+            }
         }
     }
 }

@@ -19,10 +19,14 @@ namespace GrommetPlugin.Model
         /// </summary>
         public const double MinWallDoubleThickness = 10.0;
 
-        //TODO: XML-comments
+        /// <summary>
+        /// Допуск сравнения чисел с плавающей точкой для компенсации IEEE 754.
+        /// </summary>
         private const double ComparisonTolerance = 1e-9;
 
-        //TODO: XML-comments
+        /// <summary>
+        /// Словарь буквенных обозначений параметров для текстов ошибок.
+        /// </summary>
         private static readonly Dictionary<ParameterType, string>
             _parameterSymbols = new Dictionary<ParameterType, string>
             {
@@ -33,6 +37,9 @@ namespace GrommetPlugin.Model
                 [ParameterType.FlangeThickness] = "h"
             };
 
+        /// <summary>
+        /// Словарь объектов изменяемых геометрических параметров.
+        /// </summary>
         private readonly Dictionary<ParameterType, Parameter> _parameters;
 
         /// <summary>
@@ -53,6 +60,8 @@ namespace GrommetPlugin.Model
                 [ParameterType.FlangeThickness] =
                     new Parameter(1.5, 5.0, 2.5)
             };
+
+            LastValidationResult = Validate();
         }
 
         /// <summary>
@@ -61,8 +70,7 @@ namespace GrommetPlugin.Model
         public double? FlangeDiameter
         {
             get => _parameters[ParameterType.FlangeDiameter].Value;
-            //TODO: валидация?
-            set => _parameters[ParameterType.FlangeDiameter].Value = value;
+            set => SetParameterValue(ParameterType.FlangeDiameter, value);
         }
 
         /// <summary>
@@ -71,8 +79,7 @@ namespace GrommetPlugin.Model
         public double? SeatDiameter
         {
             get => _parameters[ParameterType.SeatDiameter].Value;
-            //TODO: валидация?
-            set => _parameters[ParameterType.SeatDiameter].Value = value;
+            set => SetParameterValue(ParameterType.SeatDiameter, value);
         }
 
         /// <summary>
@@ -81,7 +88,7 @@ namespace GrommetPlugin.Model
         public double? CableHoleDiameter
         {
             get => _parameters[ParameterType.CableHoleDiameter].Value;
-            set => _parameters[ParameterType.CableHoleDiameter].Value = value;
+            set => SetParameterValue(ParameterType.CableHoleDiameter, value);
         }
 
         /// <summary>
@@ -90,8 +97,7 @@ namespace GrommetPlugin.Model
         public double? TotalHeight
         {
             get => _parameters[ParameterType.TotalHeight].Value;
-            //TODO: валидация?
-            set => _parameters[ParameterType.TotalHeight].Value = value;
+            set => SetParameterValue(ParameterType.TotalHeight, value);
         }
 
         /// <summary>
@@ -100,8 +106,7 @@ namespace GrommetPlugin.Model
         public double? FlangeThickness
         {
             get => _parameters[ParameterType.FlangeThickness].Value;
-            //TODO: валидация?
-            set => _parameters[ParameterType.FlangeThickness].Value = value;
+            set => SetParameterValue(ParameterType.FlangeThickness, value);
         }
 
         /// <summary>
@@ -112,7 +117,7 @@ namespace GrommetPlugin.Model
             get
             {
                 Parameter flange = _parameters[ParameterType.FlangeDiameter];
-                if (!HasFiniteValue(SeatDiameter))
+                if (!SeatDiameter.HasValue)
                 {
                     return flange.MinValue;
                 }
@@ -130,7 +135,7 @@ namespace GrommetPlugin.Model
             get
             {
                 Parameter seat = _parameters[ParameterType.SeatDiameter];
-                if (!HasFiniteValue(CableHoleDiameter))
+                if (!CableHoleDiameter.HasValue)
                 {
                     return seat.MinValue;
                 }
@@ -149,7 +154,7 @@ namespace GrommetPlugin.Model
             get
             {
                 Parameter seat = _parameters[ParameterType.SeatDiameter];
-                if (!HasFiniteValue(FlangeDiameter))
+                if (!FlangeDiameter.HasValue)
                 {
                     return seat.MaxValue;
                 }
@@ -161,14 +166,14 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Динамическая верхняя граница диаметра отверстия под кабели d, мм.
+        /// Динамическая верхняя граница диаметра выреза под кабели d, мм.
         /// </summary>
         public double MaxCableHoleDiameter
         {
             get
             {
                 Parameter hole = _parameters[ParameterType.CableHoleDiameter];
-                if (!HasFiniteValue(SeatDiameter))
+                if (!SeatDiameter.HasValue)
                 {
                     return hole.MaxValue;
                 }
@@ -180,7 +185,12 @@ namespace GrommetPlugin.Model
         }
 
         /// <summary>
-        /// Возвращает true, если текущий набор параметров не содержит ошибок.
+        /// Результат последней проверки, обновляемый при изменении свойств.
+        /// </summary>
+        public ValidationResult LastValidationResult { get; private set; }
+
+        /// <summary>
+        /// Возвращает true, если текущий набор параметров корректен.
         /// </summary>
         public bool IsValid => Validate().IsValid;
 
@@ -188,16 +198,35 @@ namespace GrommetPlugin.Model
         /// Возвращает объект параметра по его типу.
         /// </summary>
         /// <param name="type">Идентификатор геометрического параметра.</param>
-        /// <returns>Экземпляр <see cref="Parameter"/> для указанного типа.</returns>
+        /// <returns>
+        /// Экземпляр <see cref="Parameter"/> для указанного типа.
+        /// </returns>
         public Parameter GetParameter(ParameterType type)
         {
             return _parameters[type];
         }
 
         /// <summary>
+        /// Задаёт значение параметра с проверкой конечности и валидацией.
+        /// </summary>
+        /// <param name="type">Идентификатор изменяемого параметра.</param>
+        /// <param name="value">Новое значение параметра или null.</param>
+        /// <returns>Актуальный результат комплексной валидации.</returns>
+        public ValidationResult SetParameterValue(
+            ParameterType type,
+            double? value)
+        {
+            _parameters[type].Value = value;
+            LastValidationResult = Validate();
+            return LastValidationResult;
+        }
+
+        /// <summary>
         /// Выполняет трёхуровневую проверку всех параметров заглушки.
         /// </summary>
-        /// <returns>Результат валидации со списком обнаруженных ошибок.</returns>
+        /// <returns>
+        /// Результат валидации со списком обнаруженных ошибок.
+        /// </returns>
         public ValidationResult Validate()
         {
             var result = new ValidationResult();
@@ -216,32 +245,42 @@ namespace GrommetPlugin.Model
             {
                 parameter.Reset();
             }
+
+            LastValidationResult = Validate();
         }
 
-        //TODO: XML-comments
-        private static bool HasFiniteValue(double? value)
-        {
-            return value.HasValue
-                && !double.IsNaN(value.Value)
-                && !double.IsInfinity(value.Value);
-        }
-
+        /// <summary>
+        /// Ограничивает вычисленное значение заданным диапазоном.
+        /// </summary>
+        /// <param name="value">Исходное число.</param>
+        /// <param name="min">Нижняя граница диапазона.</param>
+        /// <param name="max">Верхняя граница диапазона.</param>
+        /// <returns>Значение, приведённое к отрезку [min; max].</returns>
         private static double Clamp(double value, double min, double max)
         {
             return Math.Max(min, Math.Min(max, value));
         }
 
+        /// <summary>
+        /// Форматирует вещественное число для вывода в сообщениях об ошибках.
+        /// </summary>
+        /// <param name="value">Форматируемое значение.</param>
+        /// <returns>Строковое представление числа с точкой.</returns>
         private static string FormatNumber(double value)
         {
             return value.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// Проверяет наличие введённых значений для всех параметров.
+        /// </summary>
+        /// <param name="result">Объект для регистрации ошибок типа 1.</param>
         private void ValidatePresence(ValidationResult result)
         {
             foreach (KeyValuePair<ParameterType, string> pair in
                 _parameterSymbols)
             {
-                if (!HasFiniteValue(_parameters[pair.Key].Value))
+                if (!_parameters[pair.Key].Value.HasValue)
                 {
                     result.AddError(
                         ValidationErrorType.EmptyOrInvalidFormat,
@@ -251,19 +290,24 @@ namespace GrommetPlugin.Model
             }
         }
 
+        /// <summary>
+        /// Проверяет попадание значений в технологические границы ТЗ.
+        /// </summary>
+        /// <param name="result">Объект для регистрации ошибок типа 2.</param>
         private void ValidateRanges(ValidationResult result)
         {
             foreach (KeyValuePair<ParameterType, string> pair in
                 _parameterSymbols)
             {
                 Parameter parameter = _parameters[pair.Key];
-                if (HasFiniteValue(parameter.Value) && !parameter.IsInRange)
+                if (parameter.Value.HasValue && !parameter.IsInRange)
                 {
+                    string valueText = FormatNumber(parameter.Value.Value);
+                    string minText = FormatNumber(parameter.MinValue);
+                    string maxText = FormatNumber(parameter.MaxValue);
                     string message =
-                        $"{pair.Value} ({FormatNumber(parameter.Value.Value)}" +
-                        $" мм) вне диапазона " +
-                        $"[{FormatNumber(parameter.MinValue)}; " +
-                        $"{FormatNumber(parameter.MaxValue)}]";
+                        $"{pair.Value} ({valueText} мм) вне диапазона " +
+                        $"[{minText}; {maxText}]";
 
                     result.AddError(
                         ValidationErrorType.OutOfRange,
@@ -273,6 +317,10 @@ namespace GrommetPlugin.Model
             }
         }
 
+        /// <summary>
+        /// Проверяет взаимные геометрические зависимости параметров.
+        /// </summary>
+        /// <param name="result">Объект для регистрации ошибок типа 3.</param>
         private void ValidateDependencies(ValidationResult result)
         {
             double? d1 = FlangeDiameter;
@@ -281,51 +329,55 @@ namespace GrommetPlugin.Model
             double? totalHeight = TotalHeight;
             double? thickness = FlangeThickness;
 
-            if (HasFiniteValue(d1)
-                && HasFiniteValue(d2)
-                && d2.Value > d1.Value - FlangeOverhangMargin + ComparisonTolerance)
+            if (d1.HasValue && d2.HasValue)
             {
-                double limit = d1.Value - FlangeOverhangMargin;
-                string message =
-                    $"D2 ({FormatNumber(d2.Value)} мм) > " +
-                    $"D1 - 8 ({FormatNumber(limit)} мм)";
+                double maxAllowedSeat = d1.Value - FlangeOverhangMargin;
+                if (d2.Value > maxAllowedSeat + ComparisonTolerance)
+                {
+                    string message =
+                        $"D2 ({FormatNumber(d2.Value)} мм) > " +
+                        $"D1 - 8 ({FormatNumber(maxAllowedSeat)} мм)";
 
-                result.AddError(
-                    ValidationErrorType.DependencyViolation,
-                    message,
-                    ParameterType.FlangeDiameter,
-                    ParameterType.SeatDiameter);
+                    result.AddError(
+                        ValidationErrorType.DependencyViolation,
+                        message,
+                        ParameterType.FlangeDiameter,
+                        ParameterType.SeatDiameter);
+                }
             }
 
-            if (HasFiniteValue(d2)
-                && HasFiniteValue(hole)
-                && hole.Value > d2.Value - MinWallDoubleThickness + ComparisonTolerance)
+            if (d2.HasValue && hole.HasValue)
             {
-                double limit = d2.Value - MinWallDoubleThickness;
-                string message =
-                    $"d ({FormatNumber(hole.Value)} мм) > " +
-                    $"D2 - 10 ({FormatNumber(limit)} мм)";
+                double maxAllowedHole = d2.Value - MinWallDoubleThickness;
+                if (hole.Value > maxAllowedHole + ComparisonTolerance)
+                {
+                    string message =
+                        $"d ({FormatNumber(hole.Value)} мм) > " +
+                        $"D2 - 10 ({FormatNumber(maxAllowedHole)} мм)";
 
-                result.AddError(
-                    ValidationErrorType.DependencyViolation,
-                    message,
-                    ParameterType.SeatDiameter,
-                    ParameterType.CableHoleDiameter);
+                    result.AddError(
+                        ValidationErrorType.DependencyViolation,
+                        message,
+                        ParameterType.SeatDiameter,
+                        ParameterType.CableHoleDiameter);
+                }
             }
 
-            if (HasFiniteValue(totalHeight)
-                && HasFiniteValue(thickness)
-                && thickness.Value >= totalHeight.Value - ComparisonTolerance)
+            if (totalHeight.HasValue && thickness.HasValue)
             {
-                string message =
-                    $"толщина h ({FormatNumber(thickness.Value)} мм) >= " +
-                    $"высоте H ({FormatNumber(totalHeight.Value)} мм)";
+                double maxThickness = totalHeight.Value - ComparisonTolerance;
+                if (thickness.Value >= maxThickness)
+                {
+                    string message =
+                        $"толщина h ({FormatNumber(thickness.Value)} мм) " +
+                        $">= высоте H ({FormatNumber(totalHeight.Value)} мм)";
 
-                result.AddError(
-                    ValidationErrorType.DependencyViolation,
-                    message,
-                    ParameterType.TotalHeight,
-                    ParameterType.FlangeThickness);
+                    result.AddError(
+                        ValidationErrorType.DependencyViolation,
+                        message,
+                        ParameterType.TotalHeight,
+                        ParameterType.FlangeThickness);
+                }
             }
         }
     }

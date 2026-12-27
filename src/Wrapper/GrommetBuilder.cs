@@ -8,10 +8,19 @@ namespace GrommetPlugin.Wrapper
     /// </summary>
     public class GrommetBuilder
     {
-        //TODO: XML-comments
+        /// <summary>
+        /// Толщина стенки полого посадочного цилиндра, мм.
+        /// </summary>
         private const double CylinderWallThickness = 2.5;
+
+        /// <summary>
+        /// Минимальный зазор между отверстием под кабели и стенкой, мм.
+        /// </summary>
         private const double HoleWallClearance = 2.5;
 
+        /// <summary>
+        /// Объект низкоуровневого взаимодействия с COM API КОМПАС-3D.
+        /// </summary>
         private readonly Kompas3DWrapper _wrapper;
 
         /// <summary>
@@ -25,8 +34,9 @@ namespace GrommetPlugin.Wrapper
         /// <summary>
         /// Проверяет параметры и выполняет пошаговое построение заглушки.
         /// </summary>
-        /// //TODO: RSDN
-        /// <param name="parameters">Проверенный набор геометрических параметров.</param>
+        /// <param name="parameters">
+        /// Проверенный набор геометрических параметров.
+        /// </param>
         public void Build(GrommetParameters parameters)
         {
             if (parameters == null)
@@ -37,7 +47,7 @@ namespace GrommetPlugin.Wrapper
             if (!parameters.IsValid)
             {
                 throw new ArgumentException(
-                    "Невозможно построить модель: параметры содержат ошибки.",
+                    "Невозможно построить модель: параметры с ошибками.",
                     nameof(parameters));
             }
 
@@ -59,15 +69,28 @@ namespace GrommetPlugin.Wrapper
             _wrapper.RebuildModel();
         }
 
-        //TODO: XML-comments
-        private void BuildFlange(double flangeDiameter, double flangeThickness)
+        /// <summary>
+        /// Строит опорный фланец заглушки на базовой плоскости XOY.
+        /// </summary>
+        /// <param name="flangeDiameter">
+        /// Внешний диаметр фланца D1, мм.
+        /// </param>
+        /// <param name="flangeThickness">Толщина бортика h, мм.</param>
+        private void BuildFlange(
+            double flangeDiameter,
+            double flangeThickness)
         {
             _wrapper.CreateSketch(0.0);
             _wrapper.DrawCircle(0.0, 0.0, flangeDiameter / 2.0);
             _wrapper.Extrude(flangeThickness, true);
         }
 
-        //TODO: XML-comments
+        /// <summary>
+        /// Строит полый посадочный цилиндр на смещённой плоскости Z = h.
+        /// </summary>
+        /// <param name="seatDiameter">Посадочный диаметр D2, мм.</param>
+        /// <param name="flangeThickness">Толщина бортика h, мм.</param>
+        /// <param name="totalHeight">Общая высота посадки H, мм.</param>
         private void BuildSeatCylinder(
             double seatDiameter,
             double flangeThickness,
@@ -83,13 +106,21 @@ namespace GrommetPlugin.Wrapper
             _wrapper.Extrude(skirtHeight, false);
         }
 
-
+        /// <summary>
+        /// Вырезает смещённое сквозное отверстие под кабели.
+        /// </summary>
+        /// <param name="seatDiameter">Посадочный диаметр D2, мм.</param>
+        /// <param name="cableHoleDiameter">
+        /// Диаметр выреза под кабели d, мм.
+        /// </param>
+        /// <param name="totalHeight">Общая высота посадки H, мм.</param>
         private void CutCableHole(
             double seatDiameter,
             double cableHoleDiameter,
             double totalHeight)
         {
-            double innerRadius = (seatDiameter / 2.0) - CylinderWallThickness;
+            double outerRadius = seatDiameter / 2.0;
+            double innerRadius = outerRadius - CylinderWallThickness;
             double holeRadius = cableHoleDiameter / 2.0;
             double offsetX = Math.Max(
                 0.0,

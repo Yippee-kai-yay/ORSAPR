@@ -10,21 +10,58 @@ namespace GrommetPlugin.Wrapper
     /// </summary>
     public class Kompas3DWrapper
     {
-        //TODO: XML-comments
+        /// <summary>
+        /// Идентификатор COM-сервера КОМПАС-3D (API5).
+        /// </summary>
         private const string KompasProgId = "KOMPAS.Application.5";
+
+        /// <summary>
+        /// Стиль основной линии эскиза в КОМПАС-3D.
+        /// </summary>
         private const short MainLineStyle = 1;
+
+        /// <summary>
+        /// Допуск определения нулевого смещения плоскости эскиза, мм.
+        /// </summary>
         private const double OffsetTolerance = 1e-9;
+
+        /// <summary>
+        /// Запас глубины при двустороннем сквозном вырезании, мм.
+        /// </summary>
         private const double ThroughCutOvertravel = 1.0;
 
+        /// <summary>
+        /// Ссылка на активную сессию приложения КОМПАС-3D.
+        /// </summary>
         private KompasObject _kompas;
+
+        /// <summary>
+        /// Интерфейс текущего трёхмерного документа детали.
+        /// </summary>
         private ksDocument3D _document3D;
+
+        /// <summary>
+        /// Интерфейс корневого компонента дерева построения.
+        /// </summary>
         private ksPart _part;
+
+        /// <summary>
+        /// Интерфейс активного объекта эскиза.
+        /// </summary>
         private ksEntity _currentSketch;
+
+        /// <summary>
+        /// Интерфейс определения активного эскиза.
+        /// </summary>
         private ksSketchDefinition _currentSketchDefinition;
+
+        /// <summary>
+        /// Интерфейс графического редактирования активного эскиза.
+        /// </summary>
         private ksDocument2D _currentDocument2D;
 
         /// <summary>
-        /// Подключается к запущенному КОМПАС-3D или открывает новый экземпляр.
+        /// Подключается к запущенному КОМПАС-3D или открывает новый процесс.
         /// </summary>
         public void OpenCad()
         {
@@ -44,7 +81,7 @@ namespace GrommetPlugin.Wrapper
                 {
                     throw new InvalidOperationException(
                         "КОМПАС-3D не установлен или COM-сервер " +
-                        "KOMPAS.Application.5 не зарегистрирован в системе.");
+                        "KOMPAS.Application.5 не зарегистрирован.");
                 }
 
                 _kompas = (KompasObject)Activator.CreateInstance(kompasType);
@@ -53,7 +90,7 @@ namespace GrommetPlugin.Wrapper
             if (_kompas == null)
             {
                 throw new InvalidOperationException(
-                    "Не удалось получить COM-объект приложения КОМПАС-3D.");
+                    "Не удалось получить COM-объект КОМПАС-3D.");
             }
 
             _kompas.Visible = true;
@@ -79,14 +116,14 @@ namespace GrommetPlugin.Wrapper
             if (!isCreated)
             {
                 throw new InvalidOperationException(
-                    "Не удалось создать новый документ 3D-детали в КОМПАС-3D.");
+                    "Не удалось создать новый документ детали в КОМПАС-3D.");
             }
 
             _part = (ksPart)_document3D.GetPart((short)Part_Type.pTop_Part);
             if (_part == null)
             {
                 throw new InvalidOperationException(
-                    "Не удалось получить корневой компонент детали (pTop_Part).");
+                    "Не удалось получить корневой компонент (pTop_Part).");
             }
 
             _part.name = "Заглушка для проводов";
@@ -94,10 +131,11 @@ namespace GrommetPlugin.Wrapper
         }
 
         /// <summary>
-        /// Создаёт и открывает для редактирования эскиз на плоскости XOY
-        /// или на смещённой относительно XOY плоскости по оси Z.
+        /// Создаёт и открывает эскиз на плоскости XOY или смещённой по Z.
         /// </summary>
-        /// <param name="offsetZ">Смещение плоскости эскиза вдоль оси Z, мм.</param>
+        /// <param name="offsetZ">
+        /// Смещение плоскости эскиза вдоль оси Z, мм.
+        /// </param>
         public void CreateSketch(double offsetZ)
         {
             EnsurePartCreated();
@@ -108,29 +146,12 @@ namespace GrommetPlugin.Wrapper
             }
 
             ksEntity targetPlane = GetTargetPlane(offsetZ);
-
-            ksEntity sketch = (ksEntity)_part.NewEntity(
-                (short)Obj3dType.o3d_sketch);
-            if (sketch == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось создать сущность эскиза в детали.");
-            }
-
+            ksEntity sketch = CreateEntity(Obj3dType.o3d_sketch, "эскиз");
             ksSketchDefinition sketchDef =
-                (ksSketchDefinition)sketch.GetDefinition();
-            if (sketchDef == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось получить параметры эскиза.");
-            }
+                GetDefinition<ksSketchDefinition>(sketch, "эскиз");
 
             sketchDef.SetPlane(targetPlane);
-            if (!sketch.Create())
-            {
-                throw new InvalidOperationException(
-                    "Не удалось зафиксировать эскиз в дереве построения.");
-            }
+            CommitEntity(sketch, "создание эскиза");
 
             ksDocument2D document2D = (ksDocument2D)sketchDef.BeginEdit();
             if (document2D == null)
@@ -161,21 +182,24 @@ namespace GrommetPlugin.Wrapper
                     "Эскиз не открыт для редактирования.");
             }
 
-            if (radius <= 0.0 || double.IsNaN(radius) || double.IsInfinity(radius))
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(radius),
-                    "Радиус окружности должен быть положительным конечным числом.");
-            }
+            EnsurePositiveFinite(
+                radius,
+                nameof(radius),
+                "Радиус окружности");
 
-            _currentDocument2D.ksCircle(centerX, centerY, radius, MainLineStyle);
+            _currentDocument2D.ksCircle(
+                centerX,
+                centerY,
+                radius,
+                MainLineStyle);
         }
 
         /// <summary>
-        /// Завершает редактирование активного эскиза и выполняет прямое
-        /// твердотельное выдавливание на заданную глубину.
+        /// Завершает активный эскиз и выполняет твердотельное выдавливание.
         /// </summary>
-        /// <param name="depth">Глубина выдавливания в прямом направлении, мм.</param>
+        /// <param name="depth">
+        /// Глубина выдавливания в прямом направлении, мм.
+        /// </param>
         /// <param name="isBase">
         /// Признак базовой операции (<c>true</c> — основание,
         /// <c>false</c> — приклеивание).
@@ -183,19 +207,11 @@ namespace GrommetPlugin.Wrapper
         public void Extrude(double depth, bool isBase)
         {
             EnsurePartCreated();
-            //TODO: duplication
-            if (_currentSketch == null)
-            {
-                throw new InvalidOperationException(
-                    "Отсутствует активный эскиз для операции выдавливания.");
-            }
-
-            if (depth <= 0.0 || double.IsNaN(depth) || double.IsInfinity(depth))
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(depth),
-                    "Глубина выдавливания должна быть положительным числом.");
-            }
+            EnsureActiveSketch("выдавливание");
+            EnsurePositiveFinite(
+                depth,
+                nameof(depth),
+                "Глубина выдавливания");
 
             try
             {
@@ -217,8 +233,7 @@ namespace GrommetPlugin.Wrapper
         }
 
         /// <summary>
-        /// Завершает редактирование активного эскиза и вырезает его контур
-        /// выдавливанием через тело детали.
+        /// Завершает активный эскиз и вырезает его контур через деталь.
         /// </summary>
         /// <param name="depth">Глубина вырезания, мм.</param>
         /// <param name="throughAll">
@@ -227,38 +242,23 @@ namespace GrommetPlugin.Wrapper
         public void CutExtrude(double depth, bool throughAll = false)
         {
             EnsurePartCreated();
-            if (_currentSketch == null)
-            {
-                throw new InvalidOperationException(
-                    "Отсутствует активный эскиз для операции вырезания.");
-            }
-
-            if (depth <= 0.0 || double.IsNaN(depth) || double.IsInfinity(depth))
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(depth),
-                    "Глубина вырезания должна быть положительным числом.");
-            }
+            EnsureActiveSketch("вырезание");
+            EnsurePositiveFinite(
+                depth,
+                nameof(depth),
+                "Глубина вырезания");
 
             try
             {
                 FinishSketchEdit();
 
-                ksEntity cutEntity = (ksEntity)_part.NewEntity(
-                    (short)Obj3dType.o3d_cutExtrusion);
-                if (cutEntity == null)
-                {
-                    throw new InvalidOperationException(
-                        "Не удалось создать сущность вырезания выдавливанием.");
-                }
-
+                ksEntity cutEntity = CreateEntity(
+                    Obj3dType.o3d_cutExtrusion,
+                    "вырезание выдавливанием");
                 ksCutExtrusionDefinition cutDef =
-                    (ksCutExtrusionDefinition)cutEntity.GetDefinition();
-                if (cutDef == null)
-                {
-                    throw new InvalidOperationException(
-                        "Не удалось получить параметры операции вырезания.");
-                }
+                    GetDefinition<ksCutExtrusionDefinition>(
+                        cutEntity,
+                        "вырезание выдавливанием");
 
                 cutDef.cut = true;
                 if (throughAll)
@@ -292,11 +292,7 @@ namespace GrommetPlugin.Wrapper
                 cutDef.SetThinParam(false, 0, 0.0, 0.0);
                 cutDef.SetSketch(_currentSketch);
 
-                if (!cutEntity.Create())
-                {
-                    throw new InvalidOperationException(
-                        "Операция вырезания выдавливанием завершилась ошибкой.");
-                }
+                CommitEntity(cutEntity, "вырезание выдавливанием");
             }
             finally
             {
@@ -305,7 +301,7 @@ namespace GrommetPlugin.Wrapper
         }
 
         /// <summary>
-        /// Обновляет корневой компонент и перестраивает активный 3D-документ.
+        /// Обновляет корневой компонент и перестраивает 3D-документ.
         /// </summary>
         public void RebuildModel()
         {
@@ -314,6 +310,73 @@ namespace GrommetPlugin.Wrapper
             _document3D.RebuildDocument();
         }
 
+        /// <summary>
+        /// Проверяет, что размер является положительным конечным числом.
+        /// </summary>
+        /// <param name="value">Проверяемое число.</param>
+        /// <param name="parameterName">Имя аргумента для исключения.</param>
+        /// <param name="description">Описание проверяемого параметра.</param>
+        private static void EnsurePositiveFinite(
+            double value,
+            string parameterName,
+            string description)
+        {
+            if (value <= 0.0
+                || double.IsNaN(value)
+                || double.IsInfinity(value))
+            {
+                throw new ArgumentOutOfRangeException(
+                    parameterName,
+                    $"{description} должен быть положительным числом.");
+            }
+        }
+
+        /// <summary>
+        /// Получает интерфейс параметров сущности КОМПАС-3D с проверкой.
+        /// </summary>
+        /// <typeparam name="TDefinition">
+        /// Тип интерфейса параметров сущности.
+        /// </typeparam>
+        /// <param name="entity">Сущность дерева построения.</param>
+        /// <param name="entityName">Название сущности для ошибки.</param>
+        /// <returns>Интерфейс параметров сущности.</returns>
+        private static TDefinition GetDefinition<TDefinition>(
+            ksEntity entity,
+            string entityName)
+            where TDefinition : class
+        {
+            TDefinition definition = entity.GetDefinition() as TDefinition;
+            if (definition == null)
+            {
+                throw new InvalidOperationException(
+                    $"Не удалось получить параметры элемента «{entityName}».");
+            }
+
+            return definition;
+        }
+
+        /// <summary>
+        /// Фиксирует созданный элемент в дереве построения детали.
+        /// </summary>
+        /// <param name="entity">Фиксируемая сущность.</param>
+        /// <param name="operationName">Название операции для ошибки.</param>
+        private static void CommitEntity(
+            ksEntity entity,
+            string operationName)
+        {
+            if (!entity.Create())
+            {
+                throw new InvalidOperationException(
+                    $"Операция «{operationName}» завершилась ошибкой.");
+            }
+        }
+
+        /// <summary>
+        /// Проверяет и повторно активирует существующее подключение к САПР.
+        /// </summary>
+        /// <returns>
+        /// <c>true</c>, если существующая сессия КОМПАС-3D активна.
+        /// </returns>
         private bool TryReuseExistingConnection()
         {
             if (_kompas == null)
@@ -339,6 +402,29 @@ namespace GrommetPlugin.Wrapper
             }
         }
 
+        /// <summary>
+        /// Создаёт новую сущность в корневом компоненте детали с проверкой.
+        /// </summary>
+        /// <param name="entityType">Тип создаваемой 3D-сущности.</param>
+        /// <param name="entityName">Название сущности для ошибки.</param>
+        /// <returns>Созданная сущность <see cref="ksEntity"/>.</returns>
+        private ksEntity CreateEntity(Obj3dType entityType, string entityName)
+        {
+            ksEntity entity = (ksEntity)_part.NewEntity((short)entityType);
+            if (entity == null)
+            {
+                throw new InvalidOperationException(
+                    $"Не удалось создать сущность «{entityName}» в детали.");
+            }
+
+            return entity;
+        }
+
+        /// <summary>
+        /// Возвращает плоскость XOY или создаёт смещённую плоскость по оси Z.
+        /// </summary>
+        /// <param name="offsetZ">Смещение от плоскости XOY, мм.</param>
+        /// <returns>Целевая плоскость для размещения эскиза.</returns>
         private ksEntity GetTargetPlane(double offsetZ)
         {
             ksEntity basePlane = (ksEntity)_part.GetDefaultEntity(
@@ -354,56 +440,36 @@ namespace GrommetPlugin.Wrapper
                 return basePlane;
             }
 
-            ksEntity offsetPlane = (ksEntity)_part.NewEntity(
-                (short)Obj3dType.o3d_planeOffset);
-            //TODO: duplication
-            if (offsetPlane == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось создать сущность смещённой плоскости.");
-            }
-
+            ksEntity offsetPlane = CreateEntity(
+                Obj3dType.o3d_planeOffset,
+                "смещённая плоскость");
             ksPlaneOffsetDefinition planeDef =
-                (ksPlaneOffsetDefinition)offsetPlane.GetDefinition();
-            //TODO: duplication
-            if (planeDef == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось получить параметры смещённой плоскости.");
-            }
+                GetDefinition<ksPlaneOffsetDefinition>(
+                    offsetPlane,
+                    "смещённая плоскость");
 
             planeDef.SetPlane(basePlane);
             planeDef.direction = offsetZ > 0.0;
             planeDef.offset = Math.Abs(offsetZ);
             offsetPlane.hidden = true;
 
-            if (!offsetPlane.Create())
-            {
-                throw new InvalidOperationException(
-                    "Не удалось создать смещённую плоскость в модели.");
-            }
-
+            CommitEntity(offsetPlane, "создание смещённой плоскости");
             return offsetPlane;
         }
 
-        //TODO: XML-comments
+        /// <summary>
+        /// Выполняет базовую операцию выдавливания активного эскиза.
+        /// </summary>
+        /// <param name="depth">Глубина базового выдавливания, мм.</param>
         private void CreateBaseExtrusion(double depth)
         {
-            ksEntity extrusion = (ksEntity)_part.NewEntity(
-                (short)Obj3dType.o3d_baseExtrusion);
-            if (extrusion == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось создать сущность базового выдавливания.");
-            }
-
+            ksEntity extrusion = CreateEntity(
+                Obj3dType.o3d_baseExtrusion,
+                "базовое выдавливание");
             ksBaseExtrusionDefinition extrusionDef =
-                (ksBaseExtrusionDefinition)extrusion.GetDefinition();
-            if (extrusionDef == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось получить параметры базового выдавливания.");
-            }
+                GetDefinition<ksBaseExtrusionDefinition>(
+                    extrusion,
+                    "базовое выдавливание");
 
             extrusionDef.directionType = (short)Direction_Type.dtNormal;
             extrusionDef.SetSideParam(
@@ -415,32 +481,22 @@ namespace GrommetPlugin.Wrapper
             extrusionDef.SetThinParam(false, 0, 0.0, 0.0);
             extrusionDef.SetSketch(_currentSketch);
 
-            if (!extrusion.Create())
-            {
-                throw new InvalidOperationException(
-                    "Базовая операция выдавливания завершилась ошибкой.");
-            }
+            CommitEntity(extrusion, "базовое выдавливание");
         }
 
+        /// <summary>
+        /// Выполняет операцию приклеивания выдавливанием активного эскиза.
+        /// </summary>
+        /// <param name="depth">Глубина приклеивания, мм.</param>
         private void CreateBossExtrusion(double depth)
         {
-            ksEntity extrusion = (ksEntity)_part.NewEntity(
-                (short)Obj3dType.o3d_bossExtrusion);
-            //TODO: duplication
-            if (extrusion == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось создать сущность приклеивания выдавливанием.");
-            }
-
+            ksEntity extrusion = CreateEntity(
+                Obj3dType.o3d_bossExtrusion,
+                "приклеивание выдавливанием");
             ksBossExtrusionDefinition extrusionDef =
-                (ksBossExtrusionDefinition)extrusion.GetDefinition();
-            //TODO: duplication
-            if (extrusionDef == null)
-            {
-                throw new InvalidOperationException(
-                    "Не удалось получить параметры приклеивания выдавливанием.");
-            }
+                GetDefinition<ksBossExtrusionDefinition>(
+                    extrusion,
+                    "приклеивание выдавливанием");
 
             extrusionDef.directionType = (short)Direction_Type.dtNormal;
             extrusionDef.SetSideParam(
@@ -452,13 +508,12 @@ namespace GrommetPlugin.Wrapper
             extrusionDef.SetThinParam(false, 0, 0.0, 0.0);
             extrusionDef.SetSketch(_currentSketch);
 
-            if (!extrusion.Create())
-            {
-                throw new InvalidOperationException(
-                    "Операция приклеивания выдавливанием завершилась ошибкой.");
-            }
+            CommitEntity(extrusion, "приклеивание выдавливанием");
         }
 
+        /// <summary>
+        /// Завершает режим редактирования активного эскиза.
+        /// </summary>
         private void FinishSketchEdit()
         {
             try
@@ -472,6 +527,9 @@ namespace GrommetPlugin.Wrapper
             }
         }
 
+        /// <summary>
+        /// Сбрасывает ссылки на текущий эскиз и его 2D-документ.
+        /// </summary>
         private void ResetSketchState()
         {
             _currentSketch = null;
@@ -479,6 +537,9 @@ namespace GrommetPlugin.Wrapper
             _currentDocument2D = null;
         }
 
+        /// <summary>
+        /// Сбрасывает состояние COM-сессии после закрытия КОМПАС-3D.
+        /// </summary>
         private void ResetCadState()
         {
             ResetSketchState();
@@ -487,6 +548,9 @@ namespace GrommetPlugin.Wrapper
             _kompas = null;
         }
 
+        /// <summary>
+        /// Проверяет наличие активного подключения к КОМПАС-3D.
+        /// </summary>
         private void EnsureConnected()
         {
             if (_kompas == null)
@@ -496,12 +560,28 @@ namespace GrommetPlugin.Wrapper
             }
         }
 
+        /// <summary>
+        /// Проверяет наличие созданного документа детали и его компонента.
+        /// </summary>
         private void EnsurePartCreated()
         {
             if (_part == null || _document3D == null)
             {
                 throw new InvalidOperationException(
                     "Документ детали не создан.");
+            }
+        }
+
+        /// <summary>
+        /// Проверяет наличие активного эскиза перед 3D-операцией.
+        /// </summary>
+        /// <param name="operationName">Название операции для ошибки.</param>
+        private void EnsureActiveSketch(string operationName)
+        {
+            if (_currentSketch == null)
+            {
+                throw new InvalidOperationException(
+                    $"Отсутствует активный эскиз для «{operationName}».");
             }
         }
     }

@@ -3,17 +3,11 @@ namespace GrommetPlugin.Model.Tests
     using System;
     using NUnit.Framework;
 
-
-    /// <summary>
-    /// Модульные тесты класса <see cref="Parameter"/>.
-    /// </summary>
     [TestFixture]
     public class ParameterTests
     {
-        /// <summary>
-        /// Проверяет корректную инициализацию границ и значения по умолчанию.
-        /// </summary>
-        [Test]
+        [TestCase(
+            TestName = "Конструктор: валидные границы задают свойства")]
         public void Constructor_ValidArguments_SetsPropertiesAndDefaultValue()
         {
             var parameter = new Parameter(10.0, 50.0, 25.0);
@@ -28,66 +22,105 @@ namespace GrommetPlugin.Model.Tests
             });
         }
 
-        /// <summary>
-        /// Проверяет выброс исключения, если минимум превышает максимум.
-        /// </summary>
-        [Test]
+        [TestCase(
+            TestName = "Конструктор: min больше max выбрасывает исключение")]
         public void Constructor_MinGreaterThanMax_ThrowsArgumentException()
         {
             Assert.Throws<ArgumentException>(
                 () => new Parameter(50.0, 10.0, 25.0));
         }
 
-        /// <summary>
-        /// Проверяет выброс исключения при нечисловых или бесконечных аргументах.
-        /// </summary>
-        /// <param name="min">Нижняя граница.</param>
-        /// <param name="max">Верхняя граница.</param>
-        /// <param name="def">Значение по умолчанию.</param>
-        [TestCase(double.NaN, 100.0, 70.0)]
-        [TestCase(double.NegativeInfinity, 100.0, 70.0)]
-        [TestCase(double.PositiveInfinity, 100.0, 70.0)]
-        [TestCase(50.0, double.NaN, 70.0)]
-        [TestCase(50.0, double.PositiveInfinity, 70.0)]
-        [TestCase(50.0, double.NegativeInfinity, 70.0)]
-        [TestCase(50.0, 100.0, double.NaN)]
-        [TestCase(50.0, 100.0, double.PositiveInfinity)]
-        [TestCase(50.0, 100.0, double.NegativeInfinity)]
+        [TestCase(
+            double.NaN,
+            100.0,
+            70.0,
+            TestName = "Конструктор: minValue = NaN")]
+        [TestCase(
+            double.NegativeInfinity,
+            100.0,
+            70.0,
+            TestName = "Конструктор: minValue = -Infinity")]
+        [TestCase(
+            double.PositiveInfinity,
+            100.0,
+            70.0,
+            TestName = "Конструктор: minValue = +Infinity")]
+        [TestCase(
+            50.0,
+            double.NaN,
+            70.0,
+            TestName = "Конструктор: maxValue = NaN")]
+        [TestCase(
+            50.0,
+            double.PositiveInfinity,
+            70.0,
+            TestName = "Конструктор: maxValue = +Infinity")]
+        [TestCase(
+            50.0,
+            double.NegativeInfinity,
+            70.0,
+            TestName = "Конструктор: maxValue = -Infinity")]
+        [TestCase(
+            50.0,
+            100.0,
+            double.NaN,
+            TestName = "Конструктор: defaultValue = NaN")]
+        [TestCase(
+            50.0,
+            100.0,
+            double.PositiveInfinity,
+            TestName = "Конструктор: defaultValue = +Infinity")]
+        [TestCase(
+            50.0,
+            100.0,
+            double.NegativeInfinity,
+            TestName = "Конструктор: defaultValue = -Infinity")]
         public void Constructor_NonFiniteArguments_ThrowsArgumentException(
             double min,
             double max,
             double def)
         {
-            Assert.Throws<ArgumentException>(() => new Parameter(min, max, def));
+            Assert.Throws<ArgumentException>(
+                () => new Parameter(min, max, def));
         }
 
-        /// <summary>
-        /// Проверяет выброс исключения, если значение по умолчанию вне диапазона.
-        /// </summary>
-        /// <param name="defaultValue">Некорректное значение по умолчанию.</param>
-        [TestCase(9.99)]
-        [TestCase(50.01)]
-        public void Constructor_DefaultOutOfRange_ThrowsArgumentOutOfRangeException(
+        [TestCase(
+            9.99,
+            TestName = "Конструктор: defaultValue ниже нижней границы")]
+        [TestCase(
+            50.01,
+            TestName = "Конструктор: defaultValue выше верхней границы")]
+        public void Constructor_DefaultOutOfRange_ThrowsOutOfRangeException(
             double defaultValue)
         {
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => new Parameter(10.0, 50.0, defaultValue));
         }
 
-        /// <summary>
-        /// Проверяет вычисление свойства <see cref="Parameter.IsInRange"/>.
-        /// </summary>
-        /// <param name="value">Тестируемое значение параметра.</param>
-        /// <param name="expected">Ожидаемый результат проверки.</param>
-        [TestCase(null, false)]
-        [TestCase(double.NaN, false)]
-        [TestCase(double.PositiveInfinity, false)]
-        [TestCase(double.NegativeInfinity, false)]
-        [TestCase(49.99, false)]
-        [TestCase(50.0, true)]
-        [TestCase(75.0, true)]
-        [TestCase(100.0, true)]
-        [TestCase(100.01, false)]
+        [TestCase(
+            double.NaN,
+            TestName = "Сеттер Value: NaN выбрасывает ArgumentException")]
+        [TestCase(
+            double.PositiveInfinity,
+            TestName = "Сеттер Value: +Infinity выбрасывает исключение")]
+        [TestCase(
+            double.NegativeInfinity,
+            TestName = "Сеттер Value: -Infinity выбрасывает исключение")]
+        public void Value_NonFiniteValues_ThrowsArgumentException(
+            double invalidValue)
+        {
+            var parameter = new Parameter(50.0, 100.0, 70.0);
+
+            Assert.Throws<ArgumentException>(
+                () => parameter.Value = invalidValue);
+        }
+
+        [TestCase(null, false, TestName = "IsInRange: пустое значение")]
+        [TestCase(49.99, false, TestName = "IsInRange: ниже минимума")]
+        [TestCase(50.0, true, TestName = "IsInRange: нижняя граница")]
+        [TestCase(75.0, true, TestName = "IsInRange: внутри диапазона")]
+        [TestCase(100.0, true, TestName = "IsInRange: верхняя граница")]
+        [TestCase(100.01, false, TestName = "IsInRange: выше максимума")]
         public void IsInRange_VariousValues_ReturnsExpected(
             double? value,
             bool expected)
@@ -100,10 +133,7 @@ namespace GrommetPlugin.Model.Tests
             Assert.That(parameter.IsInRange, Is.EqualTo(expected));
         }
 
-        /// <summary>
-        /// Проверяет сброс к значению по умолчанию методом <see cref="Parameter.Reset"/>.
-        /// </summary>
-        [Test]
+        [TestCase(TestName = "Reset: восстанавливает значение по умолчанию")]
         public void Reset_AfterModification_RestoresDefaultValue()
         {
             var parameter = new Parameter(50.0, 100.0, 70.0)

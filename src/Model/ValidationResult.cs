@@ -8,7 +8,9 @@ namespace GrommetPlugin.Model
     /// </summary>
     public class ValidationResult
     {
-        //TODO: XML-comments
+        /// <summary>
+        /// Внутренний список зарегистрированных ошибок валидации.
+        /// </summary>
         private readonly List<ValidationError> _errors =
             new List<ValidationError>();
 
@@ -26,8 +28,12 @@ namespace GrommetPlugin.Model
         /// Регистрирует новую ошибку в результате проверки.
         /// </summary>
         /// <param name="errorType">Тип (уровень) ошибки валидации.</param>
-        /// <param name="message">Текстовое описание обнаруженной ошибки.</param>
-        /// <param name="affectedParameters">Список затронутых параметров.</param>
+        /// <param name="message">
+        /// Текстовое описание обнаруженной ошибки.
+        /// </param>
+        /// <param name="affectedParameters">
+        /// Список затронутых параметров.
+        /// </param>
         public void AddError(
             ValidationErrorType errorType,
             string message,
@@ -42,7 +48,7 @@ namespace GrommetPlugin.Model
         /// </summary>
         /// <param name="parameterType">Проверяемый параметр.</param>
         /// <returns>
-        /// <c>true</c>, если для параметра зарегистрирована хотя бы одна ошибка.
+        /// <c>true</c>, если для параметра есть хотя бы одна ошибка.
         /// </returns>
         public bool HasErrorFor(ParameterType parameterType)
         {

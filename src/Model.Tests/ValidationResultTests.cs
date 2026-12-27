@@ -2,17 +2,10 @@ namespace GrommetPlugin.Model.Tests
 {
     using NUnit.Framework;
 
-    //TODO: В модульных тестах не надо ставить XML комментарии, т.к. его части отдельно не вызываются, комментарии ставятся только к общим вызываемым частям (константам, например). Для самих тестов достаточно TestName.
-    /// <summary>
-    /// Модульные тесты класса <see cref="ValidationResult"/>.
-    /// </summary>
     [TestFixture]
     public class ValidationResultTests
     {
-        /// <summary>
-        /// Проверяет начальное состояние нового результата валидации.
-        /// </summary>
-        [Test]
+        [TestCase(TestName = "Новый ValidationResult валиден и пуст")]
         public void NewResult_IsValidAndHasNoErrors()
         {
             var result = new ValidationResult();
@@ -30,10 +23,8 @@ namespace GrommetPlugin.Model.Tests
             });
         }
 
-        /// <summary>
-        /// Проверяет регистрацию, поиск по параметру и фильтрацию ошибок по типам.
-        /// </summary>
-        [Test]
+        [TestCase(
+            TestName = "AddError: фильтрация по параметрам и типам ошибок")]
         public void AddError_MultipleTypes_FiltersByParameterAndErrorType()
         {
             var result = new ValidationResult();

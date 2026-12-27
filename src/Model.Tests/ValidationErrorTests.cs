@@ -3,17 +3,11 @@ namespace GrommetPlugin.Model.Tests
     using System;
     using NUnit.Framework;
 
-    //TODO: В модульных тестах не надо ставить XML комментарии, т.к. его части отдельно не вызываются, комментарии ставятся только к общим вызываемым частям (константам, например). Для самих тестов достаточно TestName.
-    /// <summary>
-    /// Модульные тесты класса <see cref="ValidationError"/>.
-    /// </summary>
     [TestFixture]
     public class ValidationErrorTests
     {
-        /// <summary>
-        /// Проверяет сохранение типа, текста и списка затронутых параметров.
-        /// </summary>
-        [Test]
+        [TestCase(
+            TestName = "Конструктор: сохраняет тип, текст и параметры")]
         public void Constructor_ValidArguments_SetsAllProperties()
         {
             var error = new ValidationError(
@@ -27,7 +21,9 @@ namespace GrommetPlugin.Model.Tests
                 Assert.That(
                     error.ErrorType,
                     Is.EqualTo(ValidationErrorType.DependencyViolation));
-                Assert.That(error.Message, Is.EqualTo("Нарушение зависимости"));
+                Assert.That(
+                    error.Message,
+                    Is.EqualTo("Нарушение зависимости"));
                 Assert.That(error.AffectedParameters, Is.EqualTo(new[]
                 {
                     ParameterType.FlangeDiameter,
@@ -36,13 +32,9 @@ namespace GrommetPlugin.Model.Tests
             });
         }
 
-        /// <summary>
-        /// Проверяет выброс исключения при пустом или пробельном сообщении.
-        /// </summary>
-        /// <param name="message">Некорректное сообщение.</param>
-        [TestCase(null)]
-        [TestCase("")]
-        [TestCase("   ")]
+        [TestCase(null, TestName = "Конструктор: сообщение равно null")]
+        [TestCase("", TestName = "Конструктор: пустое сообщение")]
+        [TestCase("   ", TestName = "Конструктор: пробельное сообщение")]
         public void Constructor_InvalidMessage_ThrowsArgumentException(
             string message)
         {
@@ -52,10 +44,8 @@ namespace GrommetPlugin.Model.Tests
                 ParameterType.TotalHeight));
         }
 
-        /// <summary>
-        /// Проверяет выброс исключения при отсутствии затронутых параметров.
-        /// </summary>
-        [Test]
+        [TestCase(
+            TestName = "Конструктор: отсутствие параметров кидает исключение")]
         public void Constructor_NullOrEmptyParameters_ThrowsArgumentException()
         {
             Assert.Multiple(() =>

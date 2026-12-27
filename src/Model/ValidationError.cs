@@ -8,15 +8,21 @@ namespace GrommetPlugin.Model
     /// </summary>
     public class ValidationError
     {
-        //TODO: XML-comments
+        /// <summary>
+        /// Внутренний список параметров, к которым относится ошибка.
+        /// </summary>
         private readonly List<ParameterType> _affectedParameters;
 
         /// <summary>
-        /// Создаёт объект ошибки валидации для одного или нескольких параметров.
+        /// Создаёт объект ошибки валидации для указанных параметров.
         /// </summary>
         /// <param name="errorType">Тип (уровень) ошибки валидации.</param>
-        /// <param name="message">Текстовое описание обнаруженной ошибки.</param>
-        /// <param name="affectedParameters">Список затронутых параметров.</param>
+        /// <param name="message">
+        /// Текстовое описание обнаруженной ошибки.
+        /// </param>
+        /// <param name="affectedParameters">
+        /// Список затронутых параметров.
+        /// </param>
         public ValidationError(
             ValidationErrorType errorType,
             string message,

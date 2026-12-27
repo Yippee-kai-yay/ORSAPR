@@ -47,6 +47,13 @@ dotnet_diagnostic.SA1118.severity = none
 dotnet_diagnostic.SA1300.severity = warning
 dotnet_diagnostic.SA1310.severity = none
 
-[Model.Tests/**/*.cs]
-# Разрешаем подчёркивания в именах юнит-тестов (исключение Приложения В)
+[Model.Tests/**.cs]
+# Разрешаем подчёркивания в именах юнит-тестов и убираем XML-комментарии в тестах
 dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.SA1600.severity = none
+dotnet_diagnostic.SA1601.severity = none
+dotnet_diagnostic.SA1611.severity = none
+dotnet_diagnostic.SA1615.severity = none
+dotnet_diagnostic.SA1616.severity = none
+dotnet_diagnostic.SA1618.severity = none
