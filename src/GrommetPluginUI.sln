@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Wrapper", "Wrapper\Wrapper.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Model.Tests", "Model.Tests\Model.Tests.csproj", "{8BAADB24-BC84-C591-2A75-E87CDC4E9803}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StressTesting", "StressTesting\StressTesting.csproj", "{633A040C-5356-452D-8624-B69BCCB81B3F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -51,6 +53,14 @@ Global
 		{8BAADB24-BC84-C591-2A75-E87CDC4E9803}.Release|Any CPU.Build.0 = Release|x64
 		{8BAADB24-BC84-C591-2A75-E87CDC4E9803}.Release|x64.ActiveCfg = Release|x64
 		{8BAADB24-BC84-C591-2A75-E87CDC4E9803}.Release|x64.Build.0 = Release|x64
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Debug|x64.ActiveCfg = Debug|x64
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Debug|x64.Build.0 = Debug|x64
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Release|x64.ActiveCfg = Release|Any CPU
+		{633A040C-5356-452D-8624-B69BCCB81B3F}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
